@@ -4,11 +4,12 @@ import { env } from '../config/env';
 
 export interface TokenPayload {
   sub: string;
-  isAdmin: boolean;
+  role: 'subscriber' | 'creator' | 'admin';
 }
 
-export function signToken(user: { id: string; isAdmin: boolean }): string {
-  return jwt.sign({ isAdmin: user.isAdmin }, env.JWT_SECRET, {
+export function signToken(user: { id: string; role: 'subscriber' | 'creator' | 'admin'; isAdmin?: boolean }): string {
+  const role = user.isAdmin ? 'admin' : user.role;
+  return jwt.sign({ role }, env.JWT_SECRET, {
     subject: user.id,
     expiresIn: env.JWT_EXPIRES_IN as SignOptions['expiresIn'],
   });
@@ -19,7 +20,14 @@ export function verifyToken(token: string): TokenPayload | null {
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET);
     if (typeof decoded === 'object' && typeof decoded.sub === 'string') {
-      return { sub: decoded.sub, isAdmin: decoded.isAdmin === true };
+      const role = decoded.role;
+      if (role === 'subscriber' || role === 'creator' || role === 'admin') {
+        return { sub: decoded.sub, role };
+      }
+      // Support existing access tokens during the seven-day transition window.
+      if (typeof decoded.isAdmin === 'boolean') {
+        return { sub: decoded.sub, role: decoded.isAdmin ? 'admin' : 'subscriber' };
+      }
     }
     return null;
   } catch {

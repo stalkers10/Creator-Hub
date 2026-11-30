@@ -8,6 +8,27 @@
       "when": 1794324725382,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795737600000,
+      "tag": "0001_account_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795787992956,
+      "tag": "0002_long_karnak",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795810625724,
+      "tag": "0003_rare_weapon_omega",
+      "breakpoints": true
     }
   ]
 }

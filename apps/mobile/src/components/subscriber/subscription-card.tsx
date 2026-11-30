@@ -1,0 +1,44 @@
+import { Link } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Avatar } from '@/components/subscriber/avatar';
+import { formatDuration, formatXaf } from '@/features/subscriber/format';
+import type { Membership } from '@/features/subscriber/types';
+import { colors } from '@/theme/colors';
+
+export function SubscriptionCard({ membership }: { membership: Membership }) {
+  const active = membership.status === 'active';
+  const renewDate = membership.renewalDate ?? membership.endDate;
+  return (
+    <View style={styles.card}>
+      <Link href={{ pathname: '/(subscriber)/creator/[id]', params: { id: membership.creator.id } }} asChild>
+        <Pressable accessibilityRole="link" style={styles.creator}>
+          <Avatar name={membership.creator.displayName} uri={membership.creator.profilePicture} size={52} />
+          <View style={styles.info}><Text style={styles.name}>{membership.creator.displayName}</Text><Text style={styles.plan}>{membership.plan.name}</Text></View>
+          <View style={[styles.status, active ? styles.active : styles.inactive]}><Text style={[styles.statusText, active ? styles.activeText : styles.inactiveText]}>{membership.status}</Text></View>
+        </Pressable>
+      </Link>
+      <View style={styles.divider} />
+      <View style={styles.bottom}><Text style={styles.price}>{formatXaf(membership.plan.priceXaf)} <Text style={styles.period}>{formatDuration(membership.plan.durationDays)}</Text></Text><Text style={styles.renew}>{active && renewDate ? `Renews ${new Date(renewDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : 'Membership inactive'}</Text></View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 14 },
+  creator: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  info: { flex: 1, gap: 4 },
+  name: { color: colors.text, fontWeight: '700', fontSize: 15 },
+  plan: { color: colors.textMuted, fontSize: 13 },
+  status: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 8 },
+  active: { backgroundColor: '#E7F4EF' },
+  inactive: { backgroundColor: '#F1F0F4' },
+  statusText: { textTransform: 'capitalize', fontSize: 11, fontWeight: '700' },
+  activeText: { color: colors.success },
+  inactiveText: { color: colors.textMuted },
+  divider: { height: 1, backgroundColor: colors.border },
+  bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  price: { color: colors.text, fontWeight: '700', fontSize: 14 },
+  period: { color: colors.textMuted, fontWeight: '400', fontSize: 12 },
+  renew: { color: colors.textMuted, fontSize: 12 },
+});
