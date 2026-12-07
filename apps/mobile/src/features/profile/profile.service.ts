@@ -30,7 +30,8 @@ export async function changePassword(input: ChangePasswordRequest): Promise<void
 }
 
 export async function uploadProfilePicture(uri: string, mimeType = 'image/jpeg', fileName = 'profile.jpg'): Promise<SubscriberProfile> {
-  const signed = await apiFetch<{ cloudName: string; apiKey: string; timestamp: number; publicId: string; signature: string }>(
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) throw new ApiError(400, 'INVALID_IMAGE', 'Choose a JPG, PNG or WebP image.');
+  const signed = await apiFetch<{ cloudName: string; apiKey: string; timestamp: number; publicId: string; signature: string; allowedFormats: string; maxFileSize: number }>(
     '/media/profile-picture/signature', { method: 'POST', body: {} },
   );
   const data = new FormData();
@@ -39,6 +40,7 @@ export async function uploadProfilePicture(uri: string, mimeType = 'image/jpeg',
   data.append('timestamp', String(signed.timestamp));
   data.append('public_id', signed.publicId);
   data.append('signature', signed.signature);
+  data.append('allowed_formats', signed.allowedFormats); data.append('max_file_size', String(signed.maxFileSize));
   let response: Response;
   try {
     response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName)}/image/upload`, { method: 'POST', body: data });

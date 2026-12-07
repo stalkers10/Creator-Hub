@@ -1,10 +1,14 @@
 import { Router } from 'express';
 
-import { todo } from '../../lib/not-implemented';
 import { optionalAuth } from '../../middleware/auth';
 import { quotaGuard } from '../../middleware/quota-guard';
+import { listPosts } from '../posts/posts.service';
+import { listPostsQuerySchema } from '../posts/posts.schemas';
 
 export const feedRoutes: Router = Router();
 
-// Visitors can read the feed too: the quota guard decides how long.
-feedRoutes.get('/', optionalAuth, quotaGuard, todo('FR13 feed'));
+feedRoutes.get('/', optionalAuth, quotaGuard, async (req, res) => {
+  const query = listPostsQuerySchema.parse(req.query);
+  const result = await listPosts(query, req.user?.id);
+  res.json({ ...result, stories: [] });
+});

@@ -1,4 +1,4 @@
-import { index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { MEDIA_TYPES, MODERATION_STATUSES, POST_TYPES } from '@content-platform/shared';
 
 import { creatorProfiles } from './users';
@@ -17,13 +17,16 @@ export const posts = pgTable(
     type: postType('type').notNull(),
     caption: text('caption'),
     textContent: text('text_content'),
+    isPremium: boolean('is_premium').notNull().default(false),
     viewCount: integer('view_count').notNull().default(0),
     moderationStatus: moderationStatus('moderation_status').notNull().default('visible'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('posts_created_at_idx').on(t.createdAt),
     index('posts_creator_idx').on(t.creatorId),
+    index('posts_creator_created_at_idx').on(t.creatorId, t.createdAt, t.id),
   ],
 );
 
@@ -36,6 +39,9 @@ export const mediaAssets = pgTable('media_assets', {
   cloudinaryPublicId: text('cloudinary_public_id').notNull(),
   url: text('url').notNull(),
   mediaType: mediaType('media_type').notNull(),
+  deliveryType: text('delivery_type').notNull().default('upload'),
+  format: text('format'),
+  fileSize: integer('file_size_bytes'),
   duration: integer('duration_seconds'),
   width: integer('width'),
   height: integer('height'),

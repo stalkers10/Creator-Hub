@@ -8,7 +8,7 @@ export type PostType = (typeof POST_TYPES)[number];
 export const MEDIA_TYPES = ['image', 'video'] as const;
 export type MediaType = (typeof MEDIA_TYPES)[number];
 
-export const SUBSCRIPTION_STATUSES = ['pending', 'active', 'expired', 'cancelled'] as const;
+export const SUBSCRIPTION_STATUSES = ['pending', 'active', 'cancelled', 'expired', 'failed'] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
 export const PAYMENT_STATUSES = ['pending', 'success', 'failed'] as const;

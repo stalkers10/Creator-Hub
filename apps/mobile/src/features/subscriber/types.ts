@@ -11,6 +11,9 @@ export interface CreatorSummary {
   category?: string | null;
   followerCount?: number;
   isFollowing?: boolean;
+  username?: string | null;
+  socialLinks?: Record<string, string>;
+  publishedPostCount?: number;
 }
 
 export interface StorySummary {
@@ -23,6 +26,8 @@ export interface StorySummary {
 }
 
 export interface SubscriberPost extends FeedPost {
+  updatedAt?: string;
+  moderationStatus?: 'visible' | 'hidden' | 'removed';
   isPremium: boolean;
   viewerHasAccess: boolean;
   likeCount: number;
@@ -45,22 +50,34 @@ export interface CreatorPlan {
   name: string;
   durationDays: number;
   priceXaf: number;
+  price?: number;
+  currency?: 'XAF' | 'USD';
+  billingInterval?: 'monthly' | 'yearly';
+  description?: string | null;
+  benefits?: string[];
+  isActive?: boolean;
+  subscriberCount?: number;
 }
 
 export interface CreatorProfileResponse {
   creator: CreatorSummary;
   plans: CreatorPlan[];
   posts: SubscriberPost[];
+  postsNextCursor?: string | null;
 }
 
 export interface Membership {
   id: string;
-  creator: CreatorSummary;
+  creator: Omit<CreatorSummary, 'id'> & { id: string | null };
   plan: CreatorPlan;
   status: SubscriptionStatus;
   startDate: string | null;
   endDate: string | null;
   renewalDate: string | null;
+  cancelAtPeriodEnd?: boolean;
+  cancelledAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface MembershipsResponse { subscriptions: Membership[] }

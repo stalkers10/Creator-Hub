@@ -32,8 +32,9 @@ export default function ProfileScreen() {
       <Card style={styles.profileCard}>
         <Avatar name={profile.data.name} uri={profile.data.profilePicture} size={76} />
         <View style={styles.profileInfo}><Text style={styles.name}>{profile.data.name}</Text><Text style={styles.email}>{profile.data.email}</Text><Text style={styles.role}>{profile.data.role[0].toUpperCase() + profile.data.role.slice(1)} account</Text>{profile.data.bio ? <Text style={styles.bio}>{profile.data.bio}</Text> : null}</View>
-        <Link href="/(subscriber)/profile/edit" asChild><Pressable accessibilityRole="link" style={styles.edit}><Text style={styles.editText}>Edit</Text></Pressable></Link>
+        <Link href={profile.data.role === 'creator' ? '/(subscriber)/profile/creator-edit' : '/(subscriber)/profile/edit'} asChild><Pressable accessibilityRole="link" style={styles.edit}><Text style={styles.editText}>Edit</Text></Pressable></Link>
       </Card>
+      {profile.data.createdAt ? <Text style={styles.email}>Member since {new Date(profile.data.createdAt).toLocaleDateString()}</Text> : null}
       {profile.data.role === 'creator' && profile.data.creatorStats ? <Card style={styles.stats}>
         <Stat label="Published posts" value={profile.data.creatorStats.publishedPostCount} />
         <Stat label="Followers" value={profile.data.creatorStats.followerCount} />
@@ -44,6 +45,7 @@ export default function ProfileScreen() {
       </Card> : null}
       <Text style={styles.section}>Your CreatorHub</Text>
       <Card style={styles.menu}>
+        {profile.data.role === 'creator' ? <><MenuLink href="/(subscriber)/profile/plans" title="Membership plans" detail="Manage prices, benefits, and availability" /><View style={styles.rule} /></> : null}
         <MenuLink href="/(tabs)/subscriptions" title="Memberships" detail="Manage your creator subscriptions" />
         <View style={styles.rule} />
         <MenuLink href="/(subscriber)/profile/saved" title="Saved content" detail="Posts you bookmarked" />
@@ -60,7 +62,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>;
 }
 
-function MenuLink({ href, title, detail }: { href: '/(tabs)/subscriptions' | '/(subscriber)/profile/saved' | '/(subscriber)/profile/settings'; title: string; detail: string }) {
+function MenuLink({ href, title, detail }: { href: '/(tabs)/subscriptions' | '/(subscriber)/profile/saved' | '/(subscriber)/profile/settings' | '/(subscriber)/profile/plans'; title: string; detail: string }) {
   return <Link href={href} asChild><Pressable accessibilityRole="link" style={styles.menuLink}><View style={styles.menuCopy}><Text style={styles.menuTitle}>{title}</Text><Text style={styles.menuDetail}>{detail}</Text></View><Text style={styles.chevron}>›</Text></Pressable></Link>;
 }
 

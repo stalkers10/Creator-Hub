@@ -1,12 +1,8 @@
 import { logger } from '../lib/logger';
+import { expireSubscriptions } from '../modules/subscriptions/subscriptions.service';
 
-/**
- * Runs once a day.
- * TODO (build step 4):
- *  - mark subscriptions whose end_date is in the past as 'expired' (FR27)
- *  - create 'subscription_reminder' notifications a few days before end_date (FR26)
- *  - create 'subscription_expired' notifications for newly expired subscriptions
- */
+/** Expires valid terms; period-end cancellations remain active until this job reaches their end date. */
 export async function runSubscriptionExpiryJob(): Promise<void> {
-  logger.info('Subscription expiry job: not implemented yet');
+  const expired = await expireSubscriptions();
+  logger.info({ expiredCount: expired.length }, 'Subscription expiry job completed');
 }

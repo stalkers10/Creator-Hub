@@ -44,11 +44,14 @@ export function ContentCard({ post }: { post: SubscriberPost }) {
       <Link href={{ pathname: '/(subscriber)/content/[id]', params: { id: post.id } }} asChild>
         <Pressable accessibilityRole="link" accessibilityLabel={`Open post by ${post.creator.displayName}`}>
           {imageUrl ? <View style={styles.mediaWrap}>
-            <Image source={{ uri: imageUrl }} contentFit="cover" style={styles.media} transition={150} />
+            {post.media[0]?.mediaType === 'video' ? <View style={styles.videoSurface}><Text style={styles.playText}>▶</Text><Text style={styles.videoLabel}>Video post</Text></View> : <Image source={{ uri: imageUrl }} contentFit="cover" style={styles.media} transition={150} />}
             {post.type === 'video' ? <View style={styles.play}><Text style={styles.playText}>▶</Text></View> : null}
             {locked ? <View style={styles.locked}><Text style={styles.lockText}>✦ Members only</Text></View> : null}
           </View> : null}
-          {locked && post.previewText ? <Text style={styles.preview}>{post.previewText}</Text> : post.caption ? <Text style={styles.caption}>{post.caption}</Text> : null}
+          {locked ? post.previewText ? <Text style={styles.preview}>{post.previewText}</Text> : null : <>
+            {post.caption ? <Text style={styles.caption}>{post.caption}</Text> : null}
+            {post.textContent ? <Text style={styles.caption}>{post.textContent}</Text> : null}
+          </>}
         </Pressable>
       </Link>
       {locked ? <Link href={{ pathname: '/(subscriber)/creator/[id]', params: { id: post.creator.id } }} asChild><Pressable accessibilityRole="link"><Text style={styles.join}>Explore membership →</Text></Pressable></Link> : null}
@@ -72,6 +75,8 @@ const styles = StyleSheet.create({
   premiumText: { color: colors.primary, fontWeight: '800', fontSize: 9, letterSpacing: 0.4 },
   mediaWrap: { aspectRatio: 1.16, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.secondary, alignItems: 'center', justifyContent: 'center' },
   media: { width: '100%', height: '100%' },
+  videoSurface: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.secondary, gap: 8 },
+  videoLabel: { color: colors.primary, fontWeight: '600' },
   play: { position: 'absolute', width: 52, height: 52, borderRadius: 26, backgroundColor: '#20202C99', alignItems: 'center', justifyContent: 'center' },
   playText: { color: colors.surface, fontSize: 18, marginLeft: 3 },
   locked: { position: 'absolute', top: 12, left: 12, borderRadius: 10, backgroundColor: '#20202CD9', paddingHorizontal: 11, paddingVertical: 8 },

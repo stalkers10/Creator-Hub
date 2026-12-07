@@ -6,6 +6,7 @@ export const userIdParamsSchema = z.object({ id: z.string().uuid() }).strict();
 
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
+  username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,30}$/).nullable().optional(),
   bio: z.string().trim().max(500).nullable().optional(),
   profilePicturePublicId: z.string().trim().min(1).max(300).optional(),
 }).strict().refine((body) => Object.keys(body).length > 0, 'At least one profile field is required');

@@ -1,4 +1,4 @@
-import { boolean, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const userStatus = pgEnum('user_status', ['active', 'suspended', 'banned']);
 export const accountRole = pgEnum('account_role', ['subscriber', 'creator', 'admin']);
@@ -7,6 +7,7 @@ export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
+  username: text('username').unique(),
   bio: text('bio'),
   profilePicture: text('profile_picture'),
   passwordHash: text('password_hash').notNull(),
@@ -24,6 +25,8 @@ export const userPreferences = pgTable('user_preferences', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const creatorApprovalStatus = pgEnum('creator_approval_status', ['pending', 'approved', 'rejected']);
+
 export const creatorProfiles = pgTable('creator_profiles', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id')
@@ -33,8 +36,12 @@ export const creatorProfiles = pgTable('creator_profiles', {
   displayName: text('display_name').notNull(),
   bio: text('bio'),
   profilePicture: text('profile_picture'),
+  coverImage: text('cover_image'),
+  category: text('category'),
+  socialLinks: jsonb('social_links').$type<Record<string, string>>().notNull().default({}),
+  approvalStatus: creatorApprovalStatus('approval_status').notNull().default('pending'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [index('creator_profiles_category_idx').on(t.category)]);
 
 export const passwordResetTokens = pgTable('password_reset_tokens', {
   id: uuid('id').primaryKey().defaultRandom(),

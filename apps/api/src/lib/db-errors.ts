@@ -1,5 +1,10 @@
 /** True when a database error is a PostgreSQL unique constraint violation (code 23505). */
 export function isUniqueViolation(error: unknown): boolean {
-  const e = error as { code?: string; cause?: { code?: string } } | null;
-  return e?.code === '23505' || e?.cause?.code === '23505';
+  let current = error;
+  for (let i = 0; i < 5 && current && typeof current === 'object'; i += 1) {
+    const item = current as { code?: string; cause?: unknown };
+    if (item.code === '23505') return true;
+    current = item.cause;
+  }
+  return false;
 }

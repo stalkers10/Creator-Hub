@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { Avatar } from '@/components/subscriber/avatar';
@@ -49,6 +49,7 @@ export default function ContentDetailScreen() {
       <Button label="Back" variant="text" onPress={() => router.back()} style={styles.back} />
       <DemoBadge />
       <ContentCard post={post} />
+      {!locked && post.media[0]?.mediaType === 'video' ? <Button label="Play video" variant="secondary" onPress={() => void Linking.openURL(post.media[0]!.url)} /> : null}
       {locked ? <View style={styles.locked}><Heading style={styles.lockTitle}>Members only</Heading><Body>This creator’s full post is protected. The API must confirm your membership before returning its media.</Body><Link href={{ pathname: '/(subscriber)/creator/[id]', params: { id: post.creator.id } }} asChild><Button label="View membership options" /></Link></View> : null}
       <View style={styles.creator}><Avatar name={post.creator.displayName} uri={post.creator.profilePicture} size={44} /><View style={styles.creatorCopy}><Text style={styles.creatorName}>{post.creator.displayName}</Text><Text style={styles.date}>{relativeTime(post.createdAt)}</Text></View><Link href={{ pathname: '/(subscriber)/creator/[id]', params: { id: post.creator.id } }} asChild><Button label="Profile" variant="secondary" /></Link></View>
       <Heading style={styles.commentsTitle}>Comments</Heading>

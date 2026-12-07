@@ -45,7 +45,7 @@ export async function getCurrentUserProfile(id: string): Promise<CurrentUserProf
   let creatorStats: CurrentUserProfile['creatorStats'];
   let subscriberStats: CurrentUserProfile['subscriberStats'];
   if (row.user.role === 'creator') {
-    const [creator] = await db.select({ id: creatorProfiles.id }).from(creatorProfiles)
+    const [creator] = await db.select().from(creatorProfiles)
       .where(eq(creatorProfiles.userId, id)).limit(1);
     if (creator) {
       const [[published], [followers]] = await Promise.all([
@@ -54,6 +54,15 @@ export async function getCurrentUserProfile(id: string): Promise<CurrentUserProf
         db.select({ value: count() }).from(follows).where(eq(follows.creatorId, creator.id)),
       ]);
       creatorStats = { publishedPostCount: published?.value ?? 0, followerCount: followers?.value ?? 0 };
+    }
+    if (creator) {
+      return {
+        id: row.user.id, name: row.user.name, email: row.user.email, role: row.user.role,
+        bio: row.user.bio, profilePicture: row.user.profilePicture, username: row.user.username,
+        createdAt: row.user.createdAt.toISOString(), creatorStats,
+        creatorProfile: { displayName: creator.displayName, username: row.user.username, coverImage: creator.coverImage, category: creator.category, socialLinks: creator.socialLinks },
+        preferences: row.preferences ? { pushNotifications: row.preferences.pushNotifications, emailUpdates: row.preferences.emailUpdates } : DEFAULT_PREFERENCES,
+      };
     }
   } else if (row.user.role === 'subscriber') {
     const [[activeSubscriptions], [followedCreators]] = await Promise.all([
@@ -73,6 +82,7 @@ export async function getCurrentUserProfile(id: string): Promise<CurrentUserProf
     role: row.user.role,
     bio: row.user.bio,
     profilePicture: row.user.profilePicture,
+    username: row.user.username,
     createdAt: row.user.createdAt.toISOString(),
     ...(creatorStats ? { creatorStats } : {}),
     ...(subscriberStats ? { subscriberStats } : {}),
@@ -93,6 +103,8 @@ export async function getPublicProfile(id: string): Promise<PublicUserProfile> {
     role: user.role,
     bio: user.bio,
     profilePicture: user.profilePicture,
+    username: user.username,
+    createdAt: user.createdAt.toISOString(),
   };
 }
 
@@ -113,8 +125,9 @@ export async function updateCurrentUserProfile(id: string, input: UpdateProfileI
     ? undefined
     : profilePictureUrl(id, input.profilePicturePublicId);
   await db.transaction(async (tx) => {
-    const userChanges: Partial<Pick<User, 'name' | 'bio' | 'profilePicture'>> = {};
+    const userChanges: Partial<Pick<User, 'name' | 'username' | 'bio' | 'profilePicture'>> = {};
     if (input.name !== undefined) userChanges.name = input.name;
+    if (input.username !== undefined) userChanges.username = input.username;
     if (input.bio !== undefined) userChanges.bio = input.bio;
     if (profilePicture !== undefined) userChanges.profilePicture = profilePicture;
 

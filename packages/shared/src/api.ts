@@ -37,11 +37,14 @@ export interface CurrentUserProfile {
   role: AccountRole;
   bio: string | null;
   profilePicture: string | null;
+  username?: string | null;
   createdAt: string;
   preferences: UserPreferences;
   creatorStats?: CreatorProfileStats;
   subscriberStats?: SubscriberProfileStats;
+  creatorProfile?: CreatorProfileDetails;
 }
+export interface CreatorProfileDetails { displayName: string; username: string | null; coverImage: string | null; category: string | null; socialLinks: Record<string, string>; }
 export interface CreatorProfileStats { publishedPostCount: number; followerCount: number }
 export interface SubscriberProfileStats { activeSubscriptionCount: number; followedCreatorCount: number }
 export interface PublicUserProfile {
@@ -50,12 +53,16 @@ export interface PublicUserProfile {
   role: AccountRole;
   bio: string | null;
   profilePicture: string | null;
+  username?: string | null;
+  createdAt?: string;
 }
 export interface UpdateProfileRequest {
   name?: string;
   bio?: string | null;
   profilePicturePublicId?: string;
+  username?: string | null;
 }
+export interface UpdateCreatorProfileRequest { displayName?: string; username?: string | null; bio?: string | null; category?: string | null; coverImage?: string | null; socialLinks?: Record<string, string>; }
 export interface UpdatePreferencesRequest {
   pushNotifications?: boolean;
   emailUpdates?: boolean;

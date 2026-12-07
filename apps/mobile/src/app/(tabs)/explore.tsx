@@ -3,35 +3,48 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CreatorCard } from '@/components/subscriber/creator-card';
 import { DemoBadge, EmptyState, ErrorState, LoadingState } from '@/components/subscriber/states';
+import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
-import { useCreatorSearch } from '@/features/creators/creators.service';
-import { subscriberDemoMode } from '@/features/subscriber/demo-mode';
+import { useCreatorCategories, useCreatorDiscovery } from '@/features/creators/creators.service';
 import { colors } from '@/theme/colors';
-
-const categories = ['All', 'Art & Design', 'Food', 'Photography', 'Illustration'];
 
 export default function DiscoverScreen() {
   const [input, setInput] = useState('');
   const [term, setTerm] = useState('');
-  const [category, setCategory] = useState('All');
+  const [category, setCategory] = useState<string | null>(null);
   useEffect(() => {
     const timeout = setTimeout(() => setTerm(input.trim()), 250);
     return () => clearTimeout(timeout);
   }, [input]);
-  const creators = useCreatorSearch(term);
-  const filtered = (creators.data ?? []).filter((creator) => category === 'All' || creator.category === category);
 
+  const categories = useCreatorCategories();
+  const creators = useCreatorDiscovery(term, category);
+  const creatorRows = creators.data?.pages.flatMap((page) => page.creators) ?? [];
   return (
     <Screen>
       <View style={styles.heading}><Text style={styles.title}>Discover</Text><Text style={styles.subtitle}>Find people who make things you love.</Text></View>
       <DemoBadge />
-      <TextField label="Search creators" placeholder="Try art, food, photography…" value={input} onChangeText={setInput} returnKeyType="search" clearButtonMode="while-editing" />
-      {subscriberDemoMode ? <View style={styles.categoryWrap}>{categories.map((item) => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: category === item }} onPress={() => setCategory(item)} style={[styles.category, category === item && styles.categorySelected]}><Text style={[styles.categoryText, category === item && styles.categoryTextSelected]}>{item}</Text></Pressable>)}</View> : null}
+      <TextField label="Search creators" placeholder="Search by name or username" value={input} onChangeText={setInput} returnKeyType="search" clearButtonMode="while-editing" />
+      {categories.isError ? <ErrorState message={categories.error.message} onRetry={() => void categories.refetch()} /> : (
+        <View style={styles.categoryWrap}>
+          <CategoryChip label="All" selected={category === null} onPress={() => setCategory(null)} />
+          {(categories.data ?? []).map((item) => <CategoryChip key={item} label={item} selected={category === item} onPress={() => setCategory(category === item ? null : item)} />)}
+        </View>
+      )}
       <Text style={styles.section}>Creators to explore</Text>
-      {creators.isLoading ? <LoadingState label="Searching creators" /> : creators.isError ? <ErrorState message={creators.error.message} onRetry={() => void creators.refetch()} /> : filtered.length ? filtered.map((creator) => <CreatorCard key={creator.id} creator={creator} />) : <EmptyState title="No creators found" message="Try a different name or choose another interest." />}
+      {creators.isLoading ? <LoadingState label="Searching creators" /> : creators.isError ? <ErrorState message={creators.error.message} onRetry={() => void creators.refetch()} /> : creatorRows.length ? (
+        <>
+          {creatorRows.map((creator) => <CreatorCard key={creator.id} creator={creator} />)}
+          {creators.hasNextPage ? <Button label="Load more creators" variant="secondary" loading={creators.isFetchingNextPage} onPress={() => void creators.fetchNextPage()} /> : null}
+        </>
+      ) : <EmptyState title="No creators found" message="Try another name or select a different category." />}
     </Screen>
   );
+}
+
+function CategoryChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.category, selected && styles.categorySelected]}><Text style={[styles.categoryText, selected && styles.categoryTextSelected]}>{label}</Text></Pressable>;
 }
 
 const styles = StyleSheet.create({

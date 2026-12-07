@@ -20,7 +20,7 @@ describe('authentication tokens', () => {
     const user: User = {
       id: 'user-123', name: 'Creator', email: 'creator@example.com',
       passwordHash: 'secret-hash', role: 'creator', status: 'active', bio: null, profilePicture: null,
-      isAdmin: false, createdAt: new Date(),
+      username: null, isAdmin: false, createdAt: new Date(),
     };
     const publicUser = toPublicUser(user, true);
     expect(publicUser).toMatchObject({ id: user.id, role: 'creator', isCreator: true });

@@ -16,6 +16,8 @@ export default function HomeScreen() {
   const [filter, setFilter] = useState<HomeFilter>('for-you');
   const user = useProfile();
   const feed = useFeed(filter);
+  const stories = feed.data?.pages.flatMap((page) => page.stories) ?? [];
+  const posts = feed.data?.pages.flatMap((page) => page.posts) ?? [];
 
   return (
     <Screen>
@@ -31,10 +33,11 @@ export default function HomeScreen() {
       {feed.isLoading ? <LoadingState label="Finding something for you" /> : feed.isError ? <ErrorState message={feed.error.message} onRetry={() => void feed.refetch()} /> : feed.data ? <>
         <View style={styles.sectionHead}><Text style={styles.sectionTitle}>Creator stories</Text><Text style={styles.sectionAside}>Today</Text></View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
-          {feed.data.stories.map((story) => <StoryAvatar key={story.id} story={story} />)}
+          {stories.map((story) => <StoryAvatar key={story.id} story={story} />)}
         </ScrollView>
         <View style={styles.sectionHead}><Text style={styles.sectionTitle}>{filter === 'for-you' ? 'Made for you' : 'From your creators'}</Text></View>
-        {feed.data.posts.length ? feed.data.posts.map((post) => <ContentCard key={post.id} post={post} />) : <EmptyState title="No posts yet" message="Follow a few creators and their latest work will show up here." />}
+        {posts.length ? posts.map((post) => <ContentCard key={post.id} post={post} />) : <EmptyState title="No posts yet" message="Follow a few creators and their latest work will show up here." />}
+        {feed.hasNextPage ? <Button label="Load more posts" variant="secondary" loading={feed.isFetchingNextPage} onPress={() => void feed.fetchNextPage()} /> : null}
       </> : null}
     </Screen>
   );

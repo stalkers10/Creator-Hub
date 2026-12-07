@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 
-import { ApiError, apiFetch } from '@/api/client';
+import { apiFetch } from '@/api/client';
 import { mockFeed } from '@/features/subscriber/demo-data';
 import { subscriberDemoMode } from '@/features/subscriber/demo-mode';
 import { assertSafeSubscriberPosts } from '@/features/subscriber/safe-content';
@@ -8,7 +8,7 @@ import type { FeedResponse, HomeFilter } from '@/features/subscriber/types';
 
 export const feedKeys = { all: ['subscriber', 'feed'] as const, list: (filter: HomeFilter) => ['subscriber', 'feed', filter] as const };
 
-export async function getFeed(filter: HomeFilter): Promise<FeedResponse> {
+export async function getFeed(filter: HomeFilter, cursor?: string): Promise<FeedResponse> {
   if (subscriberDemoMode) {
     return {
       ...mockFeed,
@@ -20,12 +20,13 @@ export async function getFeed(filter: HomeFilter): Promise<FeedResponse> {
         : mockFeed.stories,
     };
   }
-  if (filter === 'following') throw new ApiError(501, 'NOT_IMPLEMENTED', 'The API does not yet provide a Following feed.');
-  const result = await apiFetch<FeedResponse>('/feed');
+  const params = new URLSearchParams({ limit: '20', following: String(filter === 'following') });
+  if (cursor) params.set('cursor', cursor);
+  const result = await apiFetch<FeedResponse>(`/feed?${params.toString()}`);
   assertSafeSubscriberPosts(result.posts);
   return result;
 }
 
 export function useFeed(filter: HomeFilter) {
-  return useQuery({ queryKey: feedKeys.list(filter), queryFn: () => getFeed(filter), retry: false });
+  return useInfiniteQuery({ queryKey: feedKeys.list(filter), queryFn: ({ pageParam }) => getFeed(filter, pageParam), initialPageParam: undefined as string | undefined, getNextPageParam: (page) => page.nextCursor ?? undefined, retry: false });
 }

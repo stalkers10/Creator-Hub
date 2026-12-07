@@ -3,6 +3,7 @@ import type { ApiErrorBody } from '@content-platform/shared';
 import { ZodError } from 'zod';
 
 import { AppError } from '../lib/errors';
+import { isUniqueViolation } from '../lib/db-errors';
 import { logger } from '../lib/logger';
 
 const DATABASE_SQLSTATE_PREFIXES = /^(08|28|3D|42|53|57|58|XX)/;
@@ -46,6 +47,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
       },
     };
     res.status(400).json(body);
+    return;
+  }
+
+  if (isUniqueViolation(err)) {
+    res.status(409).json({ error: { code: 'CONFLICT', message: 'That username is already in use.' } });
     return;
   }
 

@@ -20,10 +20,10 @@ describe('API base', () => {
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
 
-  it('answers 501 for endpoints that are not built yet', async () => {
-    const res = await request(app).get('/feed');
-    expect(res.status).toBe(501);
-    expect(res.body.error.code).toBe('NOT_IMPLEMENTED');
+  it('validates feed pagination before querying posts', async () => {
+    const res = await request(app).get('/feed?limit=not-a-number');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   it('rejects invalid registration data before touching the database', async () => {

@@ -8,6 +8,7 @@ import { creatorProfiles, users } from '../../db/schema';
 import { signToken } from '../../lib/jwt';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
+import { updateProfileSchema } from './users.schemas';
 
 const describeWithDatabase = process.env.RUN_PROFILE_DB_TESTS === 'true' ? describe : describe.skip;
 const app = createApp();
@@ -16,6 +17,15 @@ const publicUserId = randomUUID();
 const originalPassword = 'Profile-password-test-2026';
 const nextPassword = 'Changed-password-test-2026';
 const token = signToken({ id: userId, role: 'creator' });
+const subscriberToken = signToken({ id: publicUserId, role: 'subscriber' });
+
+describe('profile update validation', () => {
+  it('accepts normalized usernames and rejects role changes or malformed usernames', () => {
+    expect(updateProfileSchema.parse({ username: '  Creator_One ' })).toEqual({ username: 'creator_one' });
+    expect(updateProfileSchema.safeParse({ username: 'bad name' }).success).toBe(false);
+    expect(updateProfileSchema.safeParse({ role: 'admin' }).success).toBe(false);
+  });
+});
 
 describeWithDatabase('user profile database integration', () => {
   beforeAll(async () => {
@@ -56,6 +66,11 @@ describeWithDatabase('user profile database integration', () => {
     expect(emptyUpdate.status).toBe(400);
     const invalidPublicId = await request(app).get('/users/not-a-uuid');
     expect(invalidPublicId.status).toBe(400);
+  });
+
+  it('prevents subscribers from modifying creator profiles', async () => {
+    const denied = await request(app).put('/creators/me').set('Authorization', `Bearer ${subscriberToken}`).send({ category: 'Music' });
+    expect(denied.status).toBe(403);
   });
 
   it('returns a public profile without private account fields and changes the password securely', async () => {
