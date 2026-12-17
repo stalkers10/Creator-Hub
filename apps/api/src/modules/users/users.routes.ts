@@ -1,14 +1,13 @@
 import { Router } from 'express';
 
 import { requireAuth } from '../../middleware/auth';
-import { validate } from '../../middleware/validate';
-import { getMe, toggleCreatorMode, updateMe } from './users.controller';
-import { creatorModeSchema, updateProfileSchema } from './users.schemas';
+import { getMe, getPublicUserProfile, patchMe, patchMyPassword, patchMyPreferences } from './users.controller';
 
 export const usersRoutes: Router = Router();
 
-usersRoutes.use(requireAuth);
-
-usersRoutes.get('/me', getMe);
-usersRoutes.put('/me', validate({ body: updateProfileSchema }), updateMe); // FR3
-usersRoutes.patch('/me/creator-mode', validate({ body: creatorModeSchema }), toggleCreatorMode); // FR5
+usersRoutes.get('/me', requireAuth, getMe);
+usersRoutes.patch('/me', requireAuth, patchMe);
+usersRoutes.patch('/me/preferences', requireAuth, patchMyPreferences);
+usersRoutes.patch('/me/password', requireAuth, patchMyPassword);
+usersRoutes.patch('/me/creator-mode', requireAuth, todo('FR5 switch creator mode on or off'));
+usersRoutes.get('/:id', getPublicUserProfile);

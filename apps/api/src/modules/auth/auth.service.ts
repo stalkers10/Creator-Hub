@@ -1,48 +1,41 @@
-import bcrypt from 'bcryptjs';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import type { AuthResponse } from '@content-platform/shared';
 
 import { db } from '../../db';
 import { creatorProfiles, passwordResetTokens, users } from '../../db/schema';
 import { isUniqueViolation } from '../../lib/db-errors';
-import { badRequest, conflict, forbidden, unauthorized } from '../../lib/errors';
+import { EmailDeliveryError, sendPasswordResetEmail } from '../../lib/email.service';
+import { AppError, conflict, forbidden, unauthorized } from '../../lib/errors';
 import { signToken } from '../../lib/jwt';
-import { sendMail } from '../../lib/mailer';
-import { env } from '../../config/env';
+import { logger } from '../../lib/logger';
+import { hashPassword, verifyPassword } from '../../lib/password';
 import { toPublicUser } from '../users/users.service';
-import type {
-  ForgotPasswordInput,
-  LoginInput,
-  RegisterInput,
-  ResetPasswordInput,
-} from './auth.schemas';
+import type { ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput } from './auth.schemas';
 
-const BCRYPT_ROUNDS = 12;
-/** Reset tokens expire after one hour. */
-const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
+const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 
-/** Returns the SHA-256 hex digest of a raw token string. Never store the raw token. */
-function hashToken(raw: string): string {
-  return createHash('sha256').update(raw).digest('hex');
+function hashResetToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
 }
-
-// ---------------------------------------------------------------------------
-// FR1 + FR6: Register
-// ---------------------------------------------------------------------------
 
 /** FR1 + FR6: create the account; the password is stored as a salted hash only. */
 export async function register(input: RegisterInput): Promise<AuthResponse> {
-  const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+  const passwordHash = await hashPassword(input.password);
 
   try {
-    const [created] = await db
-      .insert(users)
-      .values({ name: input.name, email: input.email, passwordHash })
-      .returning();
-    if (!created) throw new Error('Insert returned no row');
+    const created = await db.transaction(async (tx) => {
+      const [user] = await tx.insert(users).values({
+        name: input.name, email: input.email, passwordHash, role: input.role,
+      }).returning();
+      if (!user) throw new Error('Insert returned no row');
+      if (input.role === 'creator') {
+        await tx.insert(creatorProfiles).values({ userId: user.id, displayName: user.name });
+      }
+      return user;
+    });
 
-    return { token: signToken(created), user: toPublicUser(created, false) };
+    return { token: signToken(created), user: toPublicUser(created, input.role === 'creator') };
   } catch (error) {
     if (isUniqueViolation(error)) throw conflict('An account with this email already exists');
     throw error;
@@ -56,7 +49,7 @@ export async function register(input: RegisterInput): Promise<AuthResponse> {
 /** FR2: check the credentials and return a token. */
 export async function login(input: LoginInput): Promise<AuthResponse> {
   const rows = await db
-    .select({ user: users, creatorId: creatorProfiles.id })
+    .select({ user: users })
     .from(users)
     .leftJoin(creatorProfiles, eq(creatorProfiles.userId, users.id))
     .where(eq(users.email, input.email))
@@ -64,102 +57,85 @@ export async function login(input: LoginInput): Promise<AuthResponse> {
 
   const row = rows[0];
   // Same error for unknown email and wrong password: do not reveal which accounts exist.
-  const valid = row ? await bcrypt.compare(input.password, row.user.passwordHash) : false;
+  const valid = row ? await verifyPassword(input.password, row.user.passwordHash) : false;
   if (!row || !valid) throw unauthorized('Invalid email or password');
   if (row.user.status !== 'active') throw forbidden('This account is suspended');
 
-  return { token: signToken(row.user), user: toPublicUser(row.user, row.creatorId !== null) };
+  return { token: signToken(row.user), user: toPublicUser(row.user, row.user.role === 'creator') };
 }
 
-// ---------------------------------------------------------------------------
-// FR4: Password reset — request
-// ---------------------------------------------------------------------------
-
-/**
- * FR4: generate a single-use reset token, persist its hash, and email the link.
- *
- * Always returns void regardless of whether the email exists, to prevent
- * email enumeration (an attacker cannot tell whether an account is registered).
- */
+/** Always returns normally for an unknown email, preserving a generic public response. */
 export async function requestPasswordReset(input: ForgotPasswordInput): Promise<void> {
-  const [user] = await db
-    .select({ id: users.id, email: users.email, name: users.name })
+  const [user] = await db.select({ id: users.id, email: users.email })
     .from(users)
     .where(eq(users.email, input.email))
     .limit(1);
-
-  // No user with that email: return silently (no enumeration).
   if (!user) return;
 
-  // 32 random bytes → 64-char hex string → 256 bits of entropy.
-  const rawToken = randomBytes(32).toString('hex');
-  const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
-
+  const token = randomBytes(32).toString('base64url');
+  const now = new Date();
   await db.insert(passwordResetTokens).values({
     userId: user.id,
-    tokenHash,
-    expiresAt,
+    tokenHash: hashResetToken(token),
+    expiresAt: new Date(now.getTime() + RESET_TOKEN_TTL_MS),
+    createdAt: now,
+  }).onConflictDoUpdate({
+    target: passwordResetTokens.userId,
+    set: {
+      tokenHash: hashResetToken(token),
+      expiresAt: new Date(now.getTime() + RESET_TOKEN_TTL_MS),
+      usedAt: null,
+      createdAt: now,
+    },
   });
 
-  const resetLink = `${env.APP_RESET_URL}?token=${rawToken}`;
-
-  await sendMail({
-    to: user.email,
-    subject: 'Reset your password',
-    text: [
-      `Hi ${user.name},`,
-      '',
-      'You requested a password reset. Use the link below — it expires in 1 hour.',
-      '',
-      resetLink,
-      '',
-      'If you did not request this, you can ignore this email.',
-    ].join('\n'),
-    html: `
-      <p>Hi ${user.name},</p>
-      <p>You requested a password reset. Click the link below — it expires in <strong>1 hour</strong>.</p>
-      <p><a href="${resetLink}">Reset my password</a></p>
-      <p>If you did not request this, you can ignore this email.</p>
-    `,
-  });
+  try {
+    await sendPasswordResetEmail(user.email, token);
+  } catch (error) {
+    // Do not log the recipient, reset URL, or raw token. Public response remains generic.
+    logger.warn({
+      provider: 'brevo',
+      reason: error instanceof EmailDeliveryError ? error.reason : 'delivery_failed',
+    }, 'Password reset email was not delivered');
+  }
 }
 
-// ---------------------------------------------------------------------------
-// FR4: Password reset — confirm
-// ---------------------------------------------------------------------------
-
-/**
- * FR4: validate the token, update the password, and invalidate the token.
- * Uses a single DB transaction so the token cannot be replayed on failure.
- */
+/** Atomically consumes a single-use token and updates the account password. */
 export async function resetPassword(input: ResetPasswordInput): Promise<void> {
-  const tokenHash = hashToken(input.token);
+  const tokenHash = hashResetToken(input.token);
   const now = new Date();
-
-  const [record] = await db
-    .select()
+  const [candidate] = await db.select({ userId: passwordResetTokens.userId })
     .from(passwordResetTokens)
-    .where(
-      and(
-        eq(passwordResetTokens.tokenHash, tokenHash),
-        gt(passwordResetTokens.expiresAt, now),
-        isNull(passwordResetTokens.usedAt),
-      ),
-    )
+    .where(and(
+      eq(passwordResetTokens.tokenHash, tokenHash),
+      isNull(passwordResetTokens.usedAt),
+      gt(passwordResetTokens.expiresAt, now),
+    ))
     .limit(1);
-
-  if (!record) throw badRequest('This reset link is invalid or has expired');
-
-  const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+  if (!candidate) {
+    throw new AppError(400, 'INVALID_RESET_TOKEN', 'This reset link is invalid or expired. Request a new one.');
+  }
+  const passwordHash = await hashPassword(input.password);
 
   await db.transaction(async (tx) => {
-    // Mark the token as used first to prevent concurrent reuse.
-    await tx
-      .update(passwordResetTokens)
+    const [reset] = await tx.update(passwordResetTokens)
       .set({ usedAt: now })
-      .where(eq(passwordResetTokens.id, record.id));
+      .where(and(
+        eq(passwordResetTokens.tokenHash, tokenHash),
+        isNull(passwordResetTokens.usedAt),
+        gt(passwordResetTokens.expiresAt, now),
+      ))
+      .returning({ userId: passwordResetTokens.userId });
 
-    await tx.update(users).set({ passwordHash }).where(eq(users.id, record.userId));
+    if (!reset) {
+      throw new AppError(400, 'INVALID_RESET_TOKEN', 'This reset link is invalid or expired. Request a new one.');
+    }
+
+    await tx.update(users).set({ passwordHash }).where(eq(users.id, reset.userId));
+    // user_id is unique in this table; marking the token used prevents reuse.
+    await tx.delete(passwordResetTokens).where(and(
+      eq(passwordResetTokens.userId, reset.userId),
+      isNull(passwordResetTokens.usedAt),
+    ));
   });
 }

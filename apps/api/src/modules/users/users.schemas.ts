@@ -1,34 +1,26 @@
 import { z } from 'zod';
 
-/**
- * FR3 — update own profile.
- * At least one field must be provided (enforced by .refine below).
- * Email goes through the same normalisation as registration.
- */
-export const updateProfileSchema = z
-  .object({
-    name: z.string().trim().min(1).max(80).optional(),
-    email: z.string().trim().toLowerCase().email().max(254).optional(),
-  })
-  .refine((data) => data.name !== undefined || data.email !== undefined, {
-    message: 'At least one of name or email must be provided',
-  });
+import { passwordValue } from '../auth/auth.schemas';
 
-/**
- * FR5 — toggle creator mode on / off.
- * When enabling (enable: true), displayName is required.
- * When disabling (enable: false), displayName is ignored.
- */
-export const creatorModeSchema = z
-  .object({
-    enable: z.boolean(),
-    displayName: z.string().trim().min(1).max(80).optional(),
-    bio: z.string().trim().max(500).optional(),
-  })
-  .refine((data) => !data.enable || data.displayName !== undefined, {
-    message: 'displayName is required when enabling creator mode',
-    path: ['displayName'],
-  });
+export const userIdParamsSchema = z.object({ id: z.string().uuid() }).strict();
+
+export const updateProfileSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,30}$/).nullable().optional(),
+  bio: z.string().trim().max(500).nullable().optional(),
+  profilePicturePublicId: z.string().trim().min(1).max(300).optional(),
+}).strict().refine((body) => Object.keys(body).length > 0, 'At least one profile field is required');
+
+export const updatePreferencesSchema = z.object({
+  pushNotifications: z.boolean().optional(),
+  emailUpdates: z.boolean().optional(),
+}).strict().refine((body) => Object.keys(body).length > 0, 'At least one preference is required');
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: passwordValue,
+}).strict();
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
-export type CreatorModeInput = z.infer<typeof creatorModeSchema>;
+export type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
