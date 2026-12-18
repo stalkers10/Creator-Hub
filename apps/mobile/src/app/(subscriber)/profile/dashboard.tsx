@@ -24,7 +24,10 @@ export default function CreatorDashboardScreen() {
       {query.isLoading ? (
         <LoadingState label="Loading creator analytics" />
       ) : query.isError || !query.data ? (
-        <ErrorState message={query.error?.message ?? 'Could not load dashboard.'} onRetry={() => void query.refetch()} />
+        <ErrorState
+          message={query.error?.message ?? 'Could not load dashboard.'}
+          onRetry={() => void query.refetch()}
+        />
       ) : (
         <>
           <Card style={styles.statusCard}>
@@ -46,10 +49,15 @@ export default function CreatorDashboardScreen() {
             query.data.posts.map((post) => (
               <Card key={post.id} style={styles.postCard}>
                 <View style={styles.row}>
-                  <Text style={styles.postType}>{post.type.toUpperCase()}{post.isPremium ? ' · MEMBERS' : ''}</Text>
+                  <Text style={styles.postType}>
+                    {post.type.toUpperCase()}
+                    {post.isPremium ? ' · MEMBERS' : ''}
+                  </Text>
                   <Text style={styles.muted}>{relativeTime(post.createdAt)}</Text>
                 </View>
-                <Text style={styles.caption} numberOfLines={2}>{post.caption || 'Untitled post'}</Text>
+                <Text style={styles.caption} numberOfLines={2}>
+                  {post.caption || 'Untitled post'}
+                </Text>
                 <View style={styles.metricsRow}>
                   <Text style={styles.metric}>{post.viewCount} views</Text>
                   <Text style={styles.metric}>{post.likeCount} likes</Text>
@@ -58,7 +66,12 @@ export default function CreatorDashboardScreen() {
                 <Button
                   label="Edit post"
                   variant="secondary"
-                  onPress={() => router.push({ pathname: '/(subscriber)/content/edit/[id]', params: { id: post.id } })}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(subscriber)/content/edit/[id]',
+                      params: { id: post.id },
+                    })
+                  }
                 />
               </Card>
             ))

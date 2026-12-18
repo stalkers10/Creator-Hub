@@ -7,9 +7,13 @@ import { createPasswordResetRateLimit } from './password-reset-rate-limit';
 describe('password reset rate limit', () => {
   it('limits by client address and returns a retry interval', async () => {
     const app = express();
-    app.post('/forgot-password', createPasswordResetRateLimit({ windowMs: 60_000, maxRequests: 2 }), (_req, res) => {
-      res.status(200).json({ message: 'generic' });
-    });
+    app.post(
+      '/forgot-password',
+      createPasswordResetRateLimit({ windowMs: 60_000, maxRequests: 2 }),
+      (_req, res) => {
+        res.status(200).json({ message: 'generic' });
+      },
+    );
 
     expect((await request(app).post('/forgot-password')).status).toBe(200);
     expect((await request(app).post('/forgot-password')).status).toBe(200);

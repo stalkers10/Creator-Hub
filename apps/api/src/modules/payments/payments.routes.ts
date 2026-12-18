@@ -7,21 +7,33 @@ import { verifyWebhookSignature } from '../../lib/campay';
 import { AppError, unauthorized } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { requireAuth, requireRole } from '../../middleware/auth';
-import { handleCampayWebhook, initiatePayment, listUserPayments, verifyPayment } from '../subscriptions/subscriptions.service';
+import {
+  handleCampayWebhook,
+  initiatePayment,
+  listUserPayments,
+  verifyPayment,
+} from '../subscriptions/subscriptions.service';
 
 export const paymentsRoutes: Router = Router();
 
-const initiateSchema = z.object({
-  subscriptionId: z.string().uuid(),
-  idempotencyKey: z.string().uuid(),
-  operator: z.enum(PAYMENT_OPERATORS),
-  phoneNumber: z.string().trim().regex(/^\+?[0-9 ()-]{8,20}$/),
-}).strict();
+const initiateSchema = z
+  .object({
+    subscriptionId: z.string().uuid(),
+    idempotencyKey: z.string().uuid(),
+    operator: z.enum(PAYMENT_OPERATORS),
+    phoneNumber: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9 ()-]{8,20}$/),
+  })
+  .strict();
 const paymentIdSchema = z.object({ id: z.string().uuid() });
-const campayWebhookSchema = z.object({
-  reference: z.string().trim().min(1),
-  signature: z.string().trim().min(1).optional(),
-}).passthrough();
+const campayWebhookSchema = z
+  .object({
+    reference: z.string().trim().min(1),
+    signature: z.string().trim().min(1).optional(),
+  })
+  .passthrough();
 
 paymentsRoutes.post('/', requireAuth, requireRole('subscriber'), async (req, res) => {
   if (!req.user) throw unauthorized();
@@ -38,7 +50,11 @@ paymentsRoutes.post('/:id/verify', requireAuth, requireRole('subscriber'), async
 /** FR31 / FR34: Campay webhook callback. */
 paymentsRoutes.post('/webhook/campay', async (req, res) => {
   if (!env.CAMPAY_WEBHOOK_KEY) {
-    throw new AppError(503, 'PAYMENT_PROVIDER_UNAVAILABLE', 'Campay webhook verification key is not configured');
+    throw new AppError(
+      503,
+      'PAYMENT_PROVIDER_UNAVAILABLE',
+      'Campay webhook verification key is not configured',
+    );
   }
 
   const body = campayWebhookSchema.parse(req.body);

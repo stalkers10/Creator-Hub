@@ -19,33 +19,47 @@ export const users = pgTable('users', {
 
 export const userPreferences = pgTable('user_preferences', {
   id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: 'cascade' }),
   pushNotifications: boolean('push_notifications').notNull().default(true),
   emailUpdates: boolean('email_updates').notNull().default(false),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const creatorApprovalStatus = pgEnum('creator_approval_status', ['pending', 'approved', 'rejected']);
+export const creatorApprovalStatus = pgEnum('creator_approval_status', [
+  'pending',
+  'approved',
+  'rejected',
+]);
 
-export const creatorProfiles = pgTable('creator_profiles', {
+export const creatorProfiles = pgTable(
+  'creator_profiles',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    displayName: text('display_name').notNull(),
+    bio: text('bio'),
+    profilePicture: text('profile_picture'),
+    coverImage: text('cover_image'),
+    category: text('category'),
+    socialLinks: jsonb('social_links').$type<Record<string, string>>().notNull().default({}),
+    approvalStatus: creatorApprovalStatus('approval_status').notNull().default('pending'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('creator_profiles_category_idx').on(t.category)],
+);
+
+export const passwordResetTokens = pgTable('password_reset_tokens', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id')
     .notNull()
     .unique()
     .references(() => users.id, { onDelete: 'cascade' }),
-  displayName: text('display_name').notNull(),
-  bio: text('bio'),
-  profilePicture: text('profile_picture'),
-  coverImage: text('cover_image'),
-  category: text('category'),
-  socialLinks: jsonb('social_links').$type<Record<string, string>>().notNull().default({}),
-  approvalStatus: creatorApprovalStatus('approval_status').notNull().default('pending'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('creator_profiles_category_idx').on(t.category)]);
-
-export const passwordResetTokens = pgTable('password_reset_tokens', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
   tokenHash: text('token_hash').notNull().unique(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   usedAt: timestamp('used_at', { withTimezone: true }),

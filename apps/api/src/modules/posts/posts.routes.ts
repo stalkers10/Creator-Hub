@@ -1,8 +1,22 @@
 import { Router } from 'express';
 import { unauthorized } from '../../lib/errors';
 import { optionalAuth, requireAuth, requireRole } from '../../middleware/auth';
-import { createPostSchema, listPostsQuerySchema, postIdParamsSchema, updatePostSchema } from './posts.schemas';
-import { createPost, deletePost, getOwnedPostPage, getPost, getPostShareLink, listPosts, listSavedPosts, updatePost } from './posts.service';
+import {
+  createPostSchema,
+  listPostsQuerySchema,
+  postIdParamsSchema,
+  updatePostSchema,
+} from './posts.schemas';
+import {
+  createPost,
+  deletePost,
+  getOwnedPostPage,
+  getPost,
+  getPostShareLink,
+  listPosts,
+  listSavedPosts,
+  updatePost,
+} from './posts.service';
 
 export const postsRoutes: Router = Router();
 

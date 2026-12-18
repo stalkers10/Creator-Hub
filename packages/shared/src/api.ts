@@ -22,10 +22,20 @@ export interface PublicUser {
 
 export type AccountRole = 'subscriber' | 'creator' | 'admin';
 
-export interface LoginRequest { email: string; password: string }
-export interface ForgotPasswordRequest { email: string }
-export interface ResetPasswordRequest { token: string; password: string }
-export interface MessageResponse { message: string }
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+export interface ForgotPasswordRequest {
+  email: string;
+}
+export interface ResetPasswordRequest {
+  token: string;
+  password: string;
+}
+export interface MessageResponse {
+  message: string;
+}
 export interface UserPreferences {
   pushNotifications: boolean;
   emailUpdates: boolean;
@@ -44,9 +54,21 @@ export interface CurrentUserProfile {
   subscriberStats?: SubscriberProfileStats;
   creatorProfile?: CreatorProfileDetails;
 }
-export interface CreatorProfileDetails { displayName: string; username: string | null; coverImage: string | null; category: string | null; socialLinks: Record<string, string>; }
-export interface CreatorProfileStats { publishedPostCount: number; followerCount: number }
-export interface SubscriberProfileStats { activeSubscriptionCount: number; followedCreatorCount: number }
+export interface CreatorProfileDetails {
+  displayName: string;
+  username: string | null;
+  coverImage: string | null;
+  category: string | null;
+  socialLinks: Record<string, string>;
+}
+export interface CreatorProfileStats {
+  publishedPostCount: number;
+  followerCount: number;
+}
+export interface SubscriberProfileStats {
+  activeSubscriptionCount: number;
+  followedCreatorCount: number;
+}
 export interface PublicUserProfile {
   id: string;
   name: string;
@@ -62,12 +84,22 @@ export interface UpdateProfileRequest {
   profilePicturePublicId?: string;
   username?: string | null;
 }
-export interface UpdateCreatorProfileRequest { displayName?: string; username?: string | null; bio?: string | null; category?: string | null; coverImage?: string | null; socialLinks?: Record<string, string>; }
+export interface UpdateCreatorProfileRequest {
+  displayName?: string;
+  username?: string | null;
+  bio?: string | null;
+  category?: string | null;
+  coverImage?: string | null;
+  socialLinks?: Record<string, string>;
+}
 export interface UpdatePreferencesRequest {
   pushNotifications?: boolean;
   emailUpdates?: boolean;
 }
-export interface ChangePasswordRequest { currentPassword: string; newPassword: string }
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
 export interface RegistrationRequest {
   name: string;
   email: string;

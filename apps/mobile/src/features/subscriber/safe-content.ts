@@ -7,15 +7,35 @@ export function assertSafeSubscriberPosts(value: unknown): asserts value is Subs
   for (const item of value) {
     if (!item || typeof item !== 'object') throw invalidContentResponse();
     const post = item as Record<string, unknown>;
-    if (typeof post.isPremium !== 'boolean' || typeof post.viewerHasAccess !== 'boolean' || !Array.isArray(post.media)) {
-      throw new ApiError(502, 'UNSAFE_CONTENT_RESPONSE', 'The API did not provide premium access information. Content is hidden until the server authorizes access.');
+    if (
+      typeof post.isPremium !== 'boolean' ||
+      typeof post.viewerHasAccess !== 'boolean' ||
+      !Array.isArray(post.media)
+    ) {
+      throw new ApiError(
+        502,
+        'UNSAFE_CONTENT_RESPONSE',
+        'The API did not provide premium access information. Content is hidden until the server authorizes access.',
+      );
     }
-    if (post.isPremium && !post.viewerHasAccess && (post.media.length > 0 || post.textContent != null || post.caption != null)) {
-      throw new ApiError(502, 'UNSAFE_CONTENT_RESPONSE', 'The API returned protected post fields without access. Content is hidden.');
+    if (
+      post.isPremium &&
+      !post.viewerHasAccess &&
+      (post.media.length > 0 || post.textContent != null || post.caption != null)
+    ) {
+      throw new ApiError(
+        502,
+        'UNSAFE_CONTENT_RESPONSE',
+        'The API returned protected post fields without access. Content is hidden.',
+      );
     }
   }
 }
 
 function invalidContentResponse() {
-  return new ApiError(502, 'INVALID_CONTENT_RESPONSE', 'The API returned an invalid content response.');
+  return new ApiError(
+    502,
+    'INVALID_CONTENT_RESPONSE',
+    'The API returned an invalid content response.',
+  );
 }

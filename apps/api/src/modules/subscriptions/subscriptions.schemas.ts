@@ -11,7 +11,10 @@ const planBase = z.object({
 });
 
 export const createPlanSchema = planBase.strict();
-export const updatePlanSchema = planBase.partial().strict().refine((value) => Object.keys(value).length > 0, 'At least one field is required');
+export const updatePlanSchema = planBase
+  .partial()
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'At least one field is required');
 export const createSubscriptionSchema = z.object({ planId: z.string().uuid() }).strict();
 export const uuidParamsSchema = z.object({ id: z.string().uuid() });
 export const creatorPlansParamsSchema = z.object({ creatorId: z.string().uuid() });

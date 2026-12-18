@@ -1,7 +1,13 @@
 import { z } from 'zod';
 
-const optionalEnvString = z.preprocess((value) => value === '' ? undefined : value, z.string().min(1).optional());
-const optionalEnvEmail = z.preprocess((value) => value === '' ? undefined : value, z.string().email().optional());
+const optionalEnvString = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().min(1).optional(),
+);
+const optionalEnvEmail = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().email().optional(),
+);
 
 // Load apps/api/.env when it exists (production uses real environment variables).
 try {

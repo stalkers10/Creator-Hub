@@ -11,7 +11,9 @@ const KEYS = {
 const webSession = new Map<string, string>();
 
 function getItem(key: string): Promise<string | null> {
-  return Platform.OS === 'web' ? Promise.resolve(webSession.get(key) ?? null) : SecureStore.getItemAsync(key);
+  return Platform.OS === 'web'
+    ? Promise.resolve(webSession.get(key) ?? null)
+    : SecureStore.getItemAsync(key);
 }
 
 function setItem(key: string, value: string): Promise<void> {

@@ -14,15 +14,34 @@ import { colors } from '@/theme/colors';
 export default function RestrictedMobileAccountScreen() {
   const router = useRouter();
   const profile = useProfile();
-  async function signOut() { await logout(); router.replace('/(auth)'); }
+  async function signOut() {
+    await logout();
+    router.replace('/(auth)');
+  }
 
-  if (profile.isLoading) return <Screen><LoadingState label="Loading administrator account" /></Screen>;
-  if (profile.isError || !profile.data) return <Screen><ErrorState message={profile.error?.message ?? 'Account profile unavailable.'} onRetry={() => void profile.refetch()} /></Screen>;
+  if (profile.isLoading)
+    return (
+      <Screen>
+        <LoadingState label="Loading administrator account" />
+      </Screen>
+    );
+  if (profile.isError || !profile.data)
+    return (
+      <Screen>
+        <ErrorState
+          message={profile.error?.message ?? 'Account profile unavailable.'}
+          onRetry={() => void profile.refetch()}
+        />
+      </Screen>
+    );
 
   return (
     <Screen>
       <Heading>Administrator account</Heading>
-      <Body>Account details are available here. Administrative tools remain in the authorized web dashboard.</Body>
+      <Body>
+        Account details are available here. Administrative tools remain in the authorized web
+        dashboard.
+      </Body>
       <Card style={styles.card}>
         <Avatar name={profile.data.name} uri={profile.data.profilePicture} size={76} />
         <View style={styles.details}>
@@ -30,12 +49,22 @@ export default function RestrictedMobileAccountScreen() {
           <Text style={styles.email}>{profile.data.email}</Text>
           {profile.data.bio ? <Text style={styles.bio}>{profile.data.bio}</Text> : null}
           <Text style={styles.meta}>Administrator</Text>
-          <Text style={styles.meta}>Account created {new Date(profile.data.createdAt).toLocaleDateString()}</Text>
+          <Text style={styles.meta}>
+            Account created {new Date(profile.data.createdAt).toLocaleDateString()}
+          </Text>
         </View>
       </Card>
       <Button label="Open admin console" onPress={() => router.push('/(subscriber)/admin')} />
-      <Link href="/(subscriber)/profile/edit" asChild><Pressable accessibilityRole="link" style={styles.link}><Text style={styles.linkText}>Edit profile</Text></Pressable></Link>
-      <Link href="/(subscriber)/profile/settings" asChild><Pressable accessibilityRole="link" style={styles.link}><Text style={styles.linkText}>Account settings</Text></Pressable></Link>
+      <Link href="/(subscriber)/profile/edit" asChild>
+        <Pressable accessibilityRole="link" style={styles.link}>
+          <Text style={styles.linkText}>Edit profile</Text>
+        </Pressable>
+      </Link>
+      <Link href="/(subscriber)/profile/settings" asChild>
+        <Pressable accessibilityRole="link" style={styles.link}>
+          <Text style={styles.linkText}>Account settings</Text>
+        </Pressable>
+      </Link>
       <Button label="Sign out" variant="secondary" onPress={signOut} />
     </Screen>
   );

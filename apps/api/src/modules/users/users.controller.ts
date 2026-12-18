@@ -1,8 +1,21 @@
 import type { RequestHandler } from 'express';
 
 import { unauthorized } from '../../lib/errors';
-import { changeCurrentUserPassword, getCurrentUserProfile, getPublicProfile, setCreatorMode, updateCurrentUserPreferences, updateCurrentUserProfile } from './users.service';
-import { changePasswordSchema, creatorModeSchema, updatePreferencesSchema, updateProfileSchema, userIdParamsSchema } from './users.schemas';
+import {
+  changeCurrentUserPassword,
+  getCurrentUserProfile,
+  getPublicProfile,
+  setCreatorMode,
+  updateCurrentUserPreferences,
+  updateCurrentUserProfile,
+} from './users.service';
+import {
+  changePasswordSchema,
+  creatorModeSchema,
+  updatePreferencesSchema,
+  updateProfileSchema,
+  userIdParamsSchema,
+} from './users.schemas';
 
 export const getMe: RequestHandler = async (req, res) => {
   if (!req.user) throw unauthorized();

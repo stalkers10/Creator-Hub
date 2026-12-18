@@ -8,7 +8,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { env } from './config/env';
 import { db } from './db';
-import { creatorProfiles, notifications, payments, posts, subscriptionPlans, subscriptions, users } from './db/schema';
+import {
+  creatorProfiles,
+  notifications,
+  payments,
+  posts,
+  subscriptionPlans,
+  subscriptions,
+  users,
+} from './db/schema';
 import { runSubscriptionExpiryJob } from './jobs/subscription-expiry.job';
 import { verifyWebhookSignature } from './lib/campay';
 import { signToken } from './lib/jwt';
@@ -20,7 +28,9 @@ const app = createApp();
 
 describe('FR5 / FR31 request validation and webhook signature checks', () => {
   it('validates creator-mode toggle payloads', () => {
-    expect(creatorModeSchema.safeParse({ enable: true, displayName: 'New Creator' }).success).toBe(true);
+    expect(creatorModeSchema.safeParse({ enable: true, displayName: 'New Creator' }).success).toBe(
+      true,
+    );
     expect(creatorModeSchema.safeParse({ enable: false }).success).toBe(true);
     expect(creatorModeSchema.safeParse({ enable: 'yes' }).success).toBe(false);
   });
@@ -31,7 +41,9 @@ describe('FR5 / FR31 request validation and webhook signature checks', () => {
     try {
       expect(verifyWebhookSignature(undefined)).toBe(false);
       expect(verifyWebhookSignature('not-a-jwt')).toBe(false);
-      const validJwt = jwt.sign({ reference: 'ref-1' }, 'test-webhook-secret', { algorithm: 'HS256' });
+      const validJwt = jwt.sign({ reference: 'ref-1' }, 'test-webhook-secret', {
+        algorithm: 'HS256',
+      });
       expect(verifyWebhookSignature(validJwt)).toBe(true);
     } finally {
       env.CAMPAY_WEBHOOK_KEY = previousKey;
@@ -53,39 +65,67 @@ describeWithDatabase('FR5, FR12, FR22, FR26, FR30–FR34 database integration', 
   beforeAll(async () => {
     const passwordHash = await bcrypt.hash('Test-password-2026', 4);
     await db.insert(users).values([
-      { id: subscriberId, name: 'Sub Mode User', email: `fr-sub-${subscriberId}@example.com`, role: 'subscriber', passwordHash },
-      { id: creatorUserId, name: 'Dash Creator', email: `fr-creator-${creatorUserId}@example.com`, role: 'creator', passwordHash },
-      { id: adminId, name: 'FR Admin', email: `fr-admin-${adminId}@example.com`, role: 'admin', isAdmin: true, passwordHash },
+      {
+        id: subscriberId,
+        name: 'Sub Mode User',
+        email: `fr-sub-${subscriberId}@example.com`,
+        role: 'subscriber',
+        passwordHash,
+      },
+      {
+        id: creatorUserId,
+        name: 'Dash Creator',
+        email: `fr-creator-${creatorUserId}@example.com`,
+        role: 'creator',
+        passwordHash,
+      },
+      {
+        id: adminId,
+        name: 'FR Admin',
+        email: `fr-admin-${adminId}@example.com`,
+        role: 'admin',
+        isAdmin: true,
+        passwordHash,
+      },
     ]);
 
-    const [profile] = await db.insert(creatorProfiles).values({
-      userId: creatorUserId,
-      displayName: 'Dash Creator',
-      approvalStatus: 'approved',
-    }).returning({ id: creatorProfiles.id });
+    const [profile] = await db
+      .insert(creatorProfiles)
+      .values({
+        userId: creatorUserId,
+        displayName: 'Dash Creator',
+        approvalStatus: 'approved',
+      })
+      .returning({ id: creatorProfiles.id });
     creatorProfileId = profile!.id;
 
-    const [plan] = await db.insert(subscriptionPlans).values({
-      creatorId: creatorProfileId,
-      name: 'Gold Tier',
-      price: 2000,
-      priceXaf: 2000,
-      currency: 'XAF',
-      billingInterval: 'monthly',
-      durationDays: 30,
-      benefits: ['Full feed'],
-      isActive: true,
-    }).returning({ id: subscriptionPlans.id });
+    const [plan] = await db
+      .insert(subscriptionPlans)
+      .values({
+        creatorId: creatorProfileId,
+        name: 'Gold Tier',
+        price: 2000,
+        priceXaf: 2000,
+        currency: 'XAF',
+        billingInterval: 'monthly',
+        durationDays: 30,
+        benefits: ['Full feed'],
+        isActive: true,
+      })
+      .returning({ id: subscriptionPlans.id });
     planId = plan!.id;
 
-    const [post] = await db.insert(posts).values({
-      creatorId: creatorProfileId,
-      type: 'text',
-      caption: 'Intro',
-      textContent: 'Dashboard analytics post',
-      isPremium: false,
-      moderationStatus: 'visible',
-    }).returning({ id: posts.id });
+    const [post] = await db
+      .insert(posts)
+      .values({
+        creatorId: creatorProfileId,
+        type: 'text',
+        caption: 'Intro',
+        textContent: 'Dashboard analytics post',
+        isPremium: false,
+        moderationStatus: 'visible',
+      })
+      .returning({ id: posts.id });
     postId = post!.id;
   });
 
@@ -212,13 +252,15 @@ describeWithDatabase('FR5, FR12, FR22, FR26, FR30–FR34 database integration', 
     });
 
     // Reject tampered amount from provider response.
-    await expect(handleCampayWebhook(providerRef, async () => ({
-      reference: providerRef,
-      status: 'SUCCESSFUL',
-      amount: 100,
-      currency: 'XAF',
-      operator: 'mtn',
-    }))).rejects.toThrow(/amount or currency/i);
+    await expect(
+      handleCampayWebhook(providerRef, async () => ({
+        reference: providerRef,
+        status: 'SUCCESSFUL',
+        amount: 100,
+        currency: 'XAF',
+        operator: 'mtn',
+      })),
+    ).rejects.toThrow(/amount or currency/i);
 
     // Process legitimate confirmation once.
     const first = await handleCampayWebhook(providerRef, async () => ({
@@ -257,17 +299,24 @@ describeWithDatabase('FR5, FR12, FR22, FR26, FR30–FR34 database integration', 
 
     // FR26: expiry reminder (within 3 days) and idempotency when job runs twice.
     const twoDaysOut = new Date(Date.now() + 2 * 86_400_000);
-    await db.update(subscriptions).set({ endDate: twoDaysOut }).where(eq(subscriptions.id, subscriptionId));
+    await db
+      .update(subscriptions)
+      .set({ endDate: twoDaysOut })
+      .where(eq(subscriptions.id, subscriptionId));
 
     const jobRun1 = await runSubscriptionExpiryJob(new Date());
     expect(jobRun1.reminderCount).toBeGreaterThanOrEqual(1);
-    const remindersAfterFirst = await db.select().from(notifications)
+    const remindersAfterFirst = await db
+      .select()
+      .from(notifications)
       .where(eq(notifications.userId, subscriberId));
     expect(remindersAfterFirst.filter((n) => n.type === 'subscription_reminder')).toHaveLength(1);
 
     const jobRun2 = await runSubscriptionExpiryJob(new Date());
     expect(jobRun2.reminderCount).toBe(0);
-    const remindersAfterSecond = await db.select().from(notifications)
+    const remindersAfterSecond = await db
+      .select()
+      .from(notifications)
       .where(eq(notifications.userId, subscriberId));
     expect(remindersAfterSecond.filter((n) => n.type === 'subscription_reminder')).toHaveLength(1);
 
@@ -280,7 +329,10 @@ describeWithDatabase('FR5, FR12, FR22, FR26, FR30–FR34 database integration', 
     expect(postCancel.body.subscription.cancelAtPeriodEnd).toBe(true);
 
     // FR26: expiration creates subscription_expired notification.
-    await db.update(subscriptions).set({ endDate: new Date(Date.now() - 1000) }).where(eq(subscriptions.id, subscriptionId));
+    await db
+      .update(subscriptions)
+      .set({ endDate: new Date(Date.now() - 1000) })
+      .where(eq(subscriptions.id, subscriptionId));
     const jobRun3 = await runSubscriptionExpiryJob(new Date());
     expect(jobRun3.expiredCount).toBeGreaterThanOrEqual(1);
 
@@ -299,7 +351,8 @@ describeWithDatabase('FR5, FR12, FR22, FR26, FR30–FR34 database integration', 
       .set('Authorization', `Bearer ${subscriberToken}`);
     expect(markRead.status).toBe(204);
 
-    const [readRow] = await db.select({ isRead: notifications.isRead })
+    const [readRow] = await db
+      .select({ isRead: notifications.isRead })
       .from(notifications)
       .where(eq(notifications.id, firstNotifId));
     expect(readRow?.isRead).toBe(true);

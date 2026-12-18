@@ -12,10 +12,26 @@ export default function SavedContentScreen() {
   const saved = useSavedPosts();
   return (
     <Screen>
-      <Text style={styles.title}>Saved content</Text><DemoBadge />
-      {saved.isLoading ? <LoadingState label="Loading saved posts" /> : saved.isError ? <ErrorState message={saved.error.message} onRetry={() => void saved.refetch()} /> : saved.data?.length ? saved.data.map((post) => <ContentCard key={post.id} post={post} />) : <EmptyState title="Nothing saved yet" message="Bookmark a post and it will be waiting for you here." actionLabel="Explore posts" onAction={() => router.push('/(tabs)')} />}
+      <Text style={styles.title}>Saved content</Text>
+      <DemoBadge />
+      {saved.isLoading ? (
+        <LoadingState label="Loading saved posts" />
+      ) : saved.isError ? (
+        <ErrorState message={saved.error.message} onRetry={() => void saved.refetch()} />
+      ) : saved.data?.length ? (
+        saved.data.map((post) => <ContentCard key={post.id} post={post} />)
+      ) : (
+        <EmptyState
+          title="Nothing saved yet"
+          message="Bookmark a post and it will be waiting for you here."
+          actionLabel="Explore posts"
+          onAction={() => router.push('/(tabs)')}
+        />
+      )}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({ title: { color: colors.text, fontSize: 26, lineHeight: 32, fontWeight: '700' } });
+const styles = StyleSheet.create({
+  title: { color: colors.text, fontSize: 26, lineHeight: 32, fontWeight: '700' },
+});

@@ -1,14 +1,32 @@
 import { Router } from 'express';
 
 import { validate } from '../../middleware/validate';
-import { passwordResetAttemptRateLimit, passwordResetRateLimit } from '../../middleware/password-reset-rate-limit';
+import {
+  passwordResetAttemptRateLimit,
+  passwordResetRateLimit,
+} from '../../middleware/password-reset-rate-limit';
 import * as controller from './auth.controller';
-import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from './auth.schemas';
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from './auth.schemas';
 
 export const authRoutes: Router = Router();
 
 authRoutes.post('/register', validate({ body: registerSchema }), controller.register);
 authRoutes.post('/login', validate({ body: loginSchema }), controller.login);
 authRoutes.post('/logout', controller.logout);
-authRoutes.post('/forgot-password', passwordResetRateLimit, validate({ body: forgotPasswordSchema }), controller.forgotPassword);
-authRoutes.post('/reset-password', passwordResetAttemptRateLimit, validate({ body: resetPasswordSchema }), controller.resetPassword);
+authRoutes.post(
+  '/forgot-password',
+  passwordResetRateLimit,
+  validate({ body: forgotPasswordSchema }),
+  controller.forgotPassword,
+);
+authRoutes.post(
+  '/reset-password',
+  passwordResetAttemptRateLimit,
+  validate({ body: resetPasswordSchema }),
+  controller.resetPassword,
+);

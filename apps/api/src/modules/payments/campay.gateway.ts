@@ -6,8 +6,8 @@ import type { PaymentGateway } from '../subscriptions/subscriptions.service';
 /** True when Campay credentials are present in environment configuration. */
 export function isCampayConfigured(): boolean {
   return Boolean(
-    env.CAMPAY_PERMANENT_ACCESS_TOKEN?.trim()
-    || (env.CAMPAY_APP_USERNAME?.trim() && env.CAMPAY_APP_PASSWORD?.trim()),
+    env.CAMPAY_PERMANENT_ACCESS_TOKEN?.trim() ||
+    (env.CAMPAY_APP_USERNAME?.trim() && env.CAMPAY_APP_PASSWORD?.trim()),
   );
 }
 
@@ -28,7 +28,9 @@ export const campayPaymentGateway: PaymentGateway = {
         operator: input.operator,
         phoneNumber: input.phoneNumber,
         externalRef: input.idempotencyKey,
-        description: input.isRenewal ? 'CreatorHub subscription renewal' : 'CreatorHub subscription',
+        description: input.isRenewal
+          ? 'CreatorHub subscription renewal'
+          : 'CreatorHub subscription',
       });
       return { providerReference: result.reference };
     } catch (error) {
@@ -43,7 +45,11 @@ export const campayPaymentGateway: PaymentGateway = {
       status = await getTransactionStatus(providerReference);
     } catch (error) {
       if (error instanceof AppError) throw error;
-      throw new AppError(502, 'PAYMENT_PROVIDER_ERROR', 'Could not verify transaction status with Campay');
+      throw new AppError(
+        502,
+        'PAYMENT_PROVIDER_ERROR',
+        'Could not verify transaction status with Campay',
+      );
     }
 
     if (status.reference !== providerReference) {

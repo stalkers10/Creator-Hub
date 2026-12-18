@@ -11,7 +11,9 @@ import { expireSubscriptions } from '../modules/subscriptions/subscriptions.serv
  *  - Mark active subscriptions whose endDate has passed as 'expired' and notify users.
  *  - Send idempotent expiry reminders within SUBSCRIPTION_REMINDER_DAYS (skipping cancelled ones).
  */
-export async function runSubscriptionExpiryJob(now = new Date()): Promise<{ expiredCount: number; reminderCount: number }> {
+export async function runSubscriptionExpiryJob(
+  now = new Date(),
+): Promise<{ expiredCount: number; reminderCount: number }> {
   const expired = await expireSubscriptions(now);
 
   for (const sub of expired) {
@@ -43,11 +45,13 @@ export async function runSubscriptionExpiryJob(now = new Date()): Promise<{ expi
     const [existing] = await db
       .select({ id: notifications.id })
       .from(notifications)
-      .where(and(
-        eq(notifications.userId, sub.userId),
-        eq(notifications.type, 'subscription_reminder'),
-        eq(notifications.message, message),
-      ))
+      .where(
+        and(
+          eq(notifications.userId, sub.userId),
+          eq(notifications.type, 'subscription_reminder'),
+          eq(notifications.message, message),
+        ),
+      )
       .limit(1);
 
     if (!existing) {

@@ -21,7 +21,9 @@ const subscriberToken = signToken({ id: publicUserId, role: 'subscriber' });
 
 describe('profile update validation', () => {
   it('accepts normalized usernames and rejects role changes or malformed usernames', () => {
-    expect(updateProfileSchema.parse({ username: '  Creator_One ' })).toEqual({ username: 'creator_one' });
+    expect(updateProfileSchema.parse({ username: '  Creator_One ' })).toEqual({
+      username: 'creator_one',
+    });
     expect(updateProfileSchema.safeParse({ username: 'bad name' }).success).toBe(false);
     expect(updateProfileSchema.safeParse({ role: 'admin' }).success).toBe(false);
   });
@@ -30,10 +32,25 @@ describe('profile update validation', () => {
 describeWithDatabase('user profile database integration', () => {
   beforeAll(async () => {
     await db.insert(users).values([
-      { id: userId, name: 'Profile Test', email: `profile-${userId}@example.com`, role: 'creator', passwordHash: await bcrypt.hash(originalPassword, 4) },
-      { id: publicUserId, name: 'Public Test', email: `public-${publicUserId}@example.com`, role: 'subscriber', passwordHash: await bcrypt.hash(originalPassword, 4), bio: 'Public biography' },
+      {
+        id: userId,
+        name: 'Profile Test',
+        email: `profile-${userId}@example.com`,
+        role: 'creator',
+        passwordHash: await bcrypt.hash(originalPassword, 4),
+      },
+      {
+        id: publicUserId,
+        name: 'Public Test',
+        email: `public-${publicUserId}@example.com`,
+        role: 'subscriber',
+        passwordHash: await bcrypt.hash(originalPassword, 4),
+        bio: 'Public biography',
+      },
     ]);
-    await db.insert(creatorProfiles).values({ userId, displayName: 'Profile Test', bio: 'Creator bio', profilePicture: null });
+    await db
+      .insert(creatorProfiles)
+      .values({ userId, displayName: 'Profile Test', bio: 'Creator bio', profilePicture: null });
   });
 
   afterAll(async () => {
@@ -44,32 +61,54 @@ describeWithDatabase('user profile database integration', () => {
   it('returns the authenticated profile and updates only editable fields', async () => {
     const me = await request(app).get('/users/me').set('Authorization', `Bearer ${token}`);
     expect(me.status).toBe(200);
-    expect(me.body.user).toMatchObject({ id: userId, role: 'creator', preferences: { pushNotifications: true, emailUpdates: false } });
+    expect(me.body.user).toMatchObject({
+      id: userId,
+      role: 'creator',
+      preferences: { pushNotifications: true, emailUpdates: false },
+    });
     expect(me.body.user).not.toHaveProperty('passwordHash');
     expect(me.body.user).not.toHaveProperty('isAdmin');
 
-    const updated = await request(app).patch('/users/me').set('Authorization', `Bearer ${token}`).send({ name: 'Updated Name', bio: 'Updated bio' });
+    const updated = await request(app)
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Updated Name', bio: 'Updated bio' });
     expect(updated.status).toBe(200);
     expect(updated.body.user).toMatchObject({ name: 'Updated Name', bio: 'Updated bio' });
-    const [creator] = await db.select().from(creatorProfiles).where(eq(creatorProfiles.userId, userId));
+    const [creator] = await db
+      .select()
+      .from(creatorProfiles)
+      .where(eq(creatorProfiles.userId, userId));
     expect(creator).toMatchObject({ displayName: 'Updated Name', bio: 'Updated bio' });
   });
 
   it('persists notification preferences and rejects role escalation or malformed profile requests', async () => {
-    const prefs = await request(app).patch('/users/me/preferences').set('Authorization', `Bearer ${token}`).send({ pushNotifications: false, emailUpdates: true });
+    const prefs = await request(app)
+      .patch('/users/me/preferences')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ pushNotifications: false, emailUpdates: true });
     expect(prefs.status).toBe(200);
     expect(prefs.body.preferences).toEqual({ pushNotifications: false, emailUpdates: true });
 
-    const roleChange = await request(app).patch('/users/me').set('Authorization', `Bearer ${token}`).send({ role: 'admin' });
+    const roleChange = await request(app)
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ role: 'admin' });
     expect(roleChange.status).toBe(400);
-    const emptyUpdate = await request(app).patch('/users/me').set('Authorization', `Bearer ${token}`).send({});
+    const emptyUpdate = await request(app)
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
     expect(emptyUpdate.status).toBe(400);
     const invalidPublicId = await request(app).get('/users/not-a-uuid');
     expect(invalidPublicId.status).toBe(400);
   });
 
   it('prevents subscribers from modifying creator profiles', async () => {
-    const denied = await request(app).put('/creators/me').set('Authorization', `Bearer ${subscriberToken}`).send({ category: 'Music' });
+    const denied = await request(app)
+      .put('/creators/me')
+      .set('Authorization', `Bearer ${subscriberToken}`)
+      .send({ category: 'Music' });
     expect(denied.status).toBe(403);
   });
 
@@ -80,11 +119,20 @@ describeWithDatabase('user profile database integration', () => {
     expect(publicProfile.body.user).not.toHaveProperty('email');
     expect(publicProfile.body.user).not.toHaveProperty('passwordHash');
 
-    const invalid = await request(app).patch('/users/me/password').set('Authorization', `Bearer ${token}`).send({ currentPassword: 'wrong', newPassword: nextPassword });
+    const invalid = await request(app)
+      .patch('/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: 'wrong', newPassword: nextPassword });
     expect(invalid.status).toBe(400);
-    const changed = await request(app).patch('/users/me/password').set('Authorization', `Bearer ${token}`).send({ currentPassword: originalPassword, newPassword: nextPassword });
+    const changed = await request(app)
+      .patch('/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: originalPassword, newPassword: nextPassword });
     expect(changed.status).toBe(204);
-    const [saved] = await db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, userId));
+    const [saved] = await db
+      .select({ passwordHash: users.passwordHash })
+      .from(users)
+      .where(eq(users.id, userId));
     expect(await bcrypt.compare(nextPassword, saved!.passwordHash)).toBe(true);
   });
 });

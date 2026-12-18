@@ -14,19 +14,23 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const segments = useSegments();
   const group = segments[0];
   const isPasswordResetRoute = group === '(auth)' && segments[1] === 'reset-password';
-  const isAdminAllowedRoute = group === 'restricted'
-    || (group === '(subscriber)' && ((segments[1] === 'profile' && (segments[2] === 'edit' || segments[2] === 'settings')) || segments[1] === 'admin'));
-  const isVisitorAllowedRoute = visitorMode && (
-    group === '(tabs)'
-    || group === 'paywall'
-    || (group === '(subscriber)' && (segments[1] === 'creator' || segments[1] === 'content'))
-  );
+  const isAdminAllowedRoute =
+    group === 'restricted' ||
+    (group === '(subscriber)' &&
+      ((segments[1] === 'profile' && (segments[2] === 'edit' || segments[2] === 'settings')) ||
+        segments[1] === 'admin'));
+  const isVisitorAllowedRoute =
+    visitorMode &&
+    (group === '(tabs)' ||
+      group === 'paywall' ||
+      (group === '(subscriber)' && (segments[1] === 'creator' || segments[1] === 'content')));
   const isEntryRoute = group === undefined;
 
   useEffect(() => {
     if (auth.status === 'loading') return;
     if (auth.status === 'unauthenticated') {
-      if (group !== '(auth)' && group !== 'verify-email' && !isVisitorAllowedRoute) router.replace('/(auth)');
+      if (group !== '(auth)' && group !== 'verify-email' && !isVisitorAllowedRoute)
+        router.replace('/(auth)');
       return;
     }
     if (auth.user?.role === 'admin') {
@@ -34,19 +38,35 @@ export function AuthGate({ children }: { children: ReactNode }) {
       return;
     }
     if ((group === '(auth)' && !isPasswordResetRoute) || isEntryRoute) router.replace('/(tabs)');
-  }, [auth, group, isAdminAllowedRoute, isEntryRoute, isPasswordResetRoute, isVisitorAllowedRoute, router]);
+  }, [
+    auth,
+    group,
+    isAdminAllowedRoute,
+    isEntryRoute,
+    isPasswordResetRoute,
+    isVisitorAllowedRoute,
+    router,
+  ]);
 
-  const redirecting = auth.status === 'loading'
-    || (auth.status === 'unauthenticated' && group !== '(auth)' && group !== 'verify-email' && !isVisitorAllowedRoute)
-    || (auth.user?.role === 'admin' && !isAdminAllowedRoute && !isPasswordResetRoute)
-    || (auth.user && auth.user.role !== 'admin' && ((group === '(auth)' && !isPasswordResetRoute) || isEntryRoute));
+  const redirecting =
+    auth.status === 'loading' ||
+    (auth.status === 'unauthenticated' &&
+      group !== '(auth)' &&
+      group !== 'verify-email' &&
+      !isVisitorAllowedRoute) ||
+    (auth.user?.role === 'admin' && !isAdminAllowedRoute && !isPasswordResetRoute) ||
+    (auth.user &&
+      auth.user.role !== 'admin' &&
+      ((group === '(auth)' && !isPasswordResetRoute) || isEntryRoute));
 
   return (
     <View style={styles.root}>
       {children}
       {redirecting ? (
         <View pointerEvents="auto" style={styles.overlay}>
-          <LoadingIndicator label={auth.status === 'loading' ? 'Restoring your session' : 'Opening your account'} />
+          <LoadingIndicator
+            label={auth.status === 'loading' ? 'Restoring your session' : 'Opening your account'}
+          />
         </View>
       ) : null}
     </View>

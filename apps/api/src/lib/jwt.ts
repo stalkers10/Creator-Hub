@@ -7,7 +7,11 @@ export interface TokenPayload {
   role: 'subscriber' | 'creator' | 'admin';
 }
 
-export function signToken(user: { id: string; role: 'subscriber' | 'creator' | 'admin'; isAdmin?: boolean }): string {
+export function signToken(user: {
+  id: string;
+  role: 'subscriber' | 'creator' | 'admin';
+  isAdmin?: boolean;
+}): string {
   const role = user.isAdmin ? 'admin' : user.role;
   return jwt.sign({ role }, env.JWT_SECRET, {
     subject: user.id,

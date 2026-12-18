@@ -13,10 +13,16 @@ import { TextField } from '@/components/ui/text-field';
 import { Body, Heading } from '@/components/ui/typography';
 import { useCreatorProfile } from '@/features/creators/creators.service';
 import { formatDuration, formatPlanPrice } from '@/features/subscriber/format';
-import { useMembershipMutation, useVerifyPayment } from '@/features/subscription/subscription.service';
+import {
+  useMembershipMutation,
+  useVerifyPayment,
+} from '@/features/subscription/subscription.service';
 import { colors } from '@/theme/colors';
 
-const operatorLabels: Record<(typeof PAYMENT_OPERATORS)[number], string> = { mtn: 'MTN Mobile Money', orange: 'Orange Money' };
+const operatorLabels: Record<(typeof PAYMENT_OPERATORS)[number], string> = {
+  mtn: 'MTN Mobile Money',
+  orange: 'Orange Money',
+};
 
 export default function CheckoutScreen() {
   const params = useLocalSearchParams<{ creatorId: string; planId: string }>();
@@ -30,22 +36,53 @@ export default function CheckoutScreen() {
   const [pending, setPending] = useState(false);
   const [paymentId, setPaymentId] = useState<string | null>(null);
   const [verifiedStatus, setVerifiedStatus] = useState<string>('');
-  if (creatorQuery.isLoading) return <Screen><LoadingState label="Preparing your membership" /></Screen>;
-  if (creatorQuery.isError || !creatorQuery.data) return <Screen><ErrorState message={creatorQuery.error?.message ?? 'Membership details unavailable.'} onRetry={() => void creatorQuery.refetch()} /></Screen>;
+  if (creatorQuery.isLoading)
+    return (
+      <Screen>
+        <LoadingState label="Preparing your membership" />
+      </Screen>
+    );
+  if (creatorQuery.isError || !creatorQuery.data)
+    return (
+      <Screen>
+        <ErrorState
+          message={creatorQuery.error?.message ?? 'Membership details unavailable.'}
+          onRetry={() => void creatorQuery.refetch()}
+        />
+      </Screen>
+    );
   const { creator, plans } = creatorQuery.data;
   const plan = plans.find((item) => item.id === params.planId);
-  if (!plan) return <Screen><ErrorState message="That membership plan is no longer available." onRetry={() => router.back()} /></Screen>;
+  if (!plan)
+    return (
+      <Screen>
+        <ErrorState
+          message="That membership plan is no longer available."
+          onRetry={() => router.back()}
+        />
+      </Screen>
+    );
   const selectedPlan = plan;
 
   async function confirm() {
     if (!phone.trim()) return setError('Enter the mobile money phone number.');
-    setError(''); setVerifiedStatus('');
+    setError('');
+    setVerifiedStatus('');
     try {
-      const result = await checkout.mutateAsync({ planId: selectedPlan.id, operator, phoneNumber: phone.trim() });
+      const result = await checkout.mutateAsync({
+        planId: selectedPlan.id,
+        operator,
+        phoneNumber: phone.trim(),
+      });
       setPaymentId(result.paymentId);
       setPending(true);
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'Payment could not be initiated. No membership was activated.',
+      );
     }
-    catch (cause) { setError(cause instanceof ApiError ? cause.message : 'Payment could not be initiated. No membership was activated.'); }
   }
 
   async function checkStatus() {
@@ -53,8 +90,10 @@ export default function CheckoutScreen() {
     setError('');
     try {
       const sub = await verify.mutateAsync(paymentId);
-      if (sub.status === 'active') setVerifiedStatus('Payment confirmed! Your membership is now active.');
-      else if (sub.status === 'failed') setVerifiedStatus('Payment failed or was declined. Please try again.');
+      if (sub.status === 'active')
+        setVerifiedStatus('Payment confirmed! Your membership is now active.');
+      else if (sub.status === 'failed')
+        setVerifiedStatus('Payment failed or was declined. Please try again.');
       else setVerifiedStatus('Payment is still pending approval on your phone.');
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : 'Could not verify payment status.');
@@ -64,22 +103,99 @@ export default function CheckoutScreen() {
   return (
     <Screen>
       <Button label="Back" variant="text" onPress={() => router.back()} style={styles.back} />
-      <View style={styles.header}><Heading>Review membership</Heading><Body>Check the details before continuing.</Body></View>
+      <View style={styles.header}>
+        <Heading>Review membership</Heading>
+        <Body>Check the details before continuing.</Body>
+      </View>
       <DemoBadge />
       <Card style={styles.summary}>
-        <View style={styles.creator}><Avatar name={creator.displayName} uri={creator.profilePicture} size={52} /><View><Text style={styles.name}>{creator.displayName}</Text><Text style={styles.muted}>Creator membership</Text></View></View>
+        <View style={styles.creator}>
+          <Avatar name={creator.displayName} uri={creator.profilePicture} size={52} />
+          <View>
+            <Text style={styles.name}>{creator.displayName}</Text>
+            <Text style={styles.muted}>Creator membership</Text>
+          </View>
+        </View>
         <View style={styles.divider} />
-        <View style={styles.line}><Text style={styles.label}>{plan.name}</Text><Text style={styles.price}>{formatPlanPrice(plan.price ?? plan.priceXaf, plan.currency)}</Text></View>
-        <Text style={styles.muted}>{formatDuration(plan.durationDays)} · {plan.durationDays} days</Text>
+        <View style={styles.line}>
+          <Text style={styles.label}>{plan.name}</Text>
+          <Text style={styles.price}>
+            {formatPlanPrice(plan.price ?? plan.priceXaf, plan.currency)}
+          </Text>
+        </View>
+        <Text style={styles.muted}>
+          {formatDuration(plan.durationDays)} · {plan.durationDays} days
+        </Text>
       </Card>
       <Heading style={styles.subheading}>Payment method</Heading>
-      <View style={styles.methods}>{PAYMENT_OPERATORS.map((item) => <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected: operator === item }} onPress={() => setOperator(item)} style={[styles.method, operator === item && styles.selected]}><Text style={[styles.methodText, operator === item && styles.selectedText]}>{operatorLabels[item]}</Text></Pressable>)}</View>
-      <TextField label="Mobile money number" placeholder="6XX XXX XXX" keyboardType="phone-pad" textContentType="telephoneNumber" value={phone} onChangeText={setPhone} />
-      {verifiedStatus ? <View accessibilityRole="status" style={styles.notice}><Text style={styles.note}>{verifiedStatus}</Text></View> : pending ? <View accessibilityRole="status" style={styles.notice}><Text style={styles.note}>Your membership is pending payment verification. Approve the prompt on your phone, then verify status or check your memberships.</Text></View> : error ? <View accessibilityRole="alert" style={styles.notice}><Text style={styles.error}>{error}</Text></View> : <View style={styles.notice}><Text style={styles.note}>Continuing creates a pending membership. It will not unlock content until the payment provider confirms payment.</Text></View>}
-      {pending ? <>
-        {paymentId ? <Button label="Verify payment status" loading={verify.isPending} onPress={() => void checkStatus()} /> : null}
-        <Button label="View my memberships" variant={paymentId ? 'secondary' : 'primary'} onPress={() => router.replace('/(tabs)/subscriptions')} />
-      </> : <Button label={`Continue · ${formatPlanPrice(plan.price ?? plan.priceXaf, plan.currency)}`} loading={checkout.isPending} onPress={confirm} />}
+      <View style={styles.methods}>
+        {PAYMENT_OPERATORS.map((item) => (
+          <Pressable
+            key={item}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: operator === item }}
+            onPress={() => setOperator(item)}
+            style={[styles.method, operator === item && styles.selected]}
+          >
+            <Text style={[styles.methodText, operator === item && styles.selectedText]}>
+              {operatorLabels[item]}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <TextField
+        label="Mobile money number"
+        placeholder="6XX XXX XXX"
+        keyboardType="phone-pad"
+        textContentType="telephoneNumber"
+        value={phone}
+        onChangeText={setPhone}
+      />
+      {verifiedStatus ? (
+        <View accessibilityRole="status" style={styles.notice}>
+          <Text style={styles.note}>{verifiedStatus}</Text>
+        </View>
+      ) : pending ? (
+        <View accessibilityRole="status" style={styles.notice}>
+          <Text style={styles.note}>
+            Your membership is pending payment verification. Approve the prompt on your phone, then
+            verify status or check your memberships.
+          </Text>
+        </View>
+      ) : error ? (
+        <View accessibilityRole="alert" style={styles.notice}>
+          <Text style={styles.error}>{error}</Text>
+        </View>
+      ) : (
+        <View style={styles.notice}>
+          <Text style={styles.note}>
+            Continuing creates a pending membership. It will not unlock content until the payment
+            provider confirms payment.
+          </Text>
+        </View>
+      )}
+      {pending ? (
+        <>
+          {paymentId ? (
+            <Button
+              label="Verify payment status"
+              loading={verify.isPending}
+              onPress={() => void checkStatus()}
+            />
+          ) : null}
+          <Button
+            label="View my memberships"
+            variant={paymentId ? 'secondary' : 'primary'}
+            onPress={() => router.replace('/(tabs)/subscriptions')}
+          />
+        </>
+      ) : (
+        <Button
+          label={`Continue · ${formatPlanPrice(plan.price ?? plan.priceXaf, plan.currency)}`}
+          loading={checkout.isPending}
+          onPress={confirm}
+        />
+      )}
     </Screen>
   );
 }
@@ -97,7 +213,17 @@ const styles = StyleSheet.create({
   price: { color: colors.text, fontWeight: '800', fontSize: 16 },
   subheading: { fontSize: 18 },
   methods: { flexDirection: 'row', gap: 10 },
-  method: { flex: 1, minHeight: 58, justifyContent: 'center', alignItems: 'center', padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 14, backgroundColor: colors.surface },
+  method: {
+    flex: 1,
+    minHeight: 58,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+  },
   selected: { borderColor: colors.primary, backgroundColor: colors.secondary },
   methodText: { color: colors.textMuted, fontWeight: '600', fontSize: 12, textAlign: 'center' },
   selectedText: { color: colors.primary },

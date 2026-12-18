@@ -8,7 +8,8 @@ function createDeviceId(): string {
   } else {
     // Device IDs are persistent identifiers, not credentials. Keep a fallback
     // for runtimes without Web Crypto so startup never depends on a native module.
-    for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+    for (let index = 0; index < bytes.length; index += 1)
+      bytes[index] = Math.floor(Math.random() * 256);
   }
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;

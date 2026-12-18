@@ -36,13 +36,22 @@ export default function RegisterScreen() {
     if (password !== confirmPassword) return setError('Your passwords do not match.');
     setLoading(true);
     try {
-      const result = await register({ name: name.trim(), email: email.trim().toLowerCase(), password, role });
-      router.replace(`/registration-success?role=${result.user.role as AccountRole}&email=${encodeURIComponent(result.user.email)}`);
+      const result = await register({
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+        role,
+      });
+      router.replace(
+        `/registration-success?role=${result.user.role as AccountRole}&email=${encodeURIComponent(result.user.email)}`,
+      );
     } catch (cause) {
       if (!(cause instanceof ApiError)) {
         setError('Unable to create your account right now. Please try again.');
       } else if (cause.code === 'CONFLICT' || cause.status === 409) {
-        setError('An account with this email already exists. Sign in or use a different email address.');
+        setError(
+          'An account with this email already exists. Sign in or use a different email address.',
+        );
       } else if (cause.code === 'VALIDATION_ERROR') {
         setError(validationMessage(cause.details) ?? cause.message);
       } else if (cause.code === 'NETWORK_ERROR') {
@@ -56,21 +65,68 @@ export default function RegisterScreen() {
       } else {
         setError(cause.message);
       }
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
     <Screen>
-      <View style={styles.header}><Heading>Create your account</Heading><Body>Join CreatorHub as a {roleLabel}.</Body></View>
+      <View style={styles.header}>
+        <Heading>Create your account</Heading>
+        <Body>Join CreatorHub as a {roleLabel}.</Body>
+      </View>
       <View style={styles.form}>
-        <TextField label="Full name" placeholder="Your name" textContentType="name" autoComplete="name" autoCapitalize="words" value={name} onChangeText={setName} returnKeyType="next" />
-        <TextField label="Email address" placeholder="you@example.com" keyboardType="email-address" textContentType="emailAddress" autoComplete="email" value={email} onChangeText={setEmail} returnKeyType="next" />
-        <TextField label="Password" placeholder="At least 8 characters" passwordToggle textContentType="newPassword" autoComplete="new-password" value={password} onChangeText={setPassword} returnKeyType="next" />
-        <TextField label="Confirm password" placeholder="Enter your password again" passwordToggle textContentType="newPassword" autoComplete="new-password" value={confirmPassword} onChangeText={setConfirmPassword} returnKeyType="done" onSubmitEditing={submit} />
+        <TextField
+          label="Full name"
+          placeholder="Your name"
+          textContentType="name"
+          autoComplete="name"
+          autoCapitalize="words"
+          value={name}
+          onChangeText={setName}
+          returnKeyType="next"
+        />
+        <TextField
+          label="Email address"
+          placeholder="you@example.com"
+          keyboardType="email-address"
+          textContentType="emailAddress"
+          autoComplete="email"
+          value={email}
+          onChangeText={setEmail}
+          returnKeyType="next"
+        />
+        <TextField
+          label="Password"
+          placeholder="At least 8 characters"
+          passwordToggle
+          textContentType="newPassword"
+          autoComplete="new-password"
+          value={password}
+          onChangeText={setPassword}
+          returnKeyType="next"
+        />
+        <TextField
+          label="Confirm password"
+          placeholder="Enter your password again"
+          passwordToggle
+          textContentType="newPassword"
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          returnKeyType="done"
+          onSubmitEditing={submit}
+        />
         {error ? <ErrorMessage message={error} /> : null}
         <Button label={`Create ${roleLabel} account`} loading={loading} onPress={submit} />
       </View>
-      <View style={styles.footer}><Body>Already have an account?</Body><Link href="/(auth)/login" style={styles.link}>Sign in</Link></View>
+      <View style={styles.footer}>
+        <Body>Already have an account?</Body>
+        <Link href="/(auth)/login" style={styles.link}>
+          Sign in
+        </Link>
+      </View>
     </Screen>
   );
 }
@@ -78,11 +134,14 @@ export default function RegisterScreen() {
 function validationMessage(details: unknown): string | undefined {
   if (!details || typeof details !== 'object') return undefined;
   const record = details as Record<string, unknown>;
-  const flattened = record.fieldErrors && typeof record.fieldErrors === 'object'
-    ? record.fieldErrors as Record<string, unknown>
-    : record;
+  const flattened =
+    record.fieldErrors && typeof record.fieldErrors === 'object'
+      ? (record.fieldErrors as Record<string, unknown>)
+      : record;
   if (!flattened || typeof flattened !== 'object') return undefined;
-  const first = Object.values(flattened).flat().find((item): item is string => typeof item === 'string');
+  const first = Object.values(flattened)
+    .flat()
+    .find((item): item is string => typeof item === 'string');
   return first;
 }
 

@@ -1,4 +1,13 @@
-import { boolean, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { MEDIA_TYPES, MODERATION_STATUSES, POST_TYPES } from '@content-platform/shared';
 
 import { creatorProfiles } from './users';

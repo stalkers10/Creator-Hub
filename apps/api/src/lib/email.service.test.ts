@@ -24,7 +24,11 @@ describe('Brevo password reset email', () => {
     const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://api.brevo.com/v3/smtp/email');
     expect((options.headers as Record<string, string>)['api-key']).toBe('test-api-key');
-    const body = JSON.parse(String(options.body)) as { to: { email: string }[]; htmlContent: string; textContent: string };
+    const body = JSON.parse(String(options.body)) as {
+      to: { email: string }[];
+      htmlContent: string;
+      textContent: string;
+    };
     expect(body.to[0]?.email).toBe('subscriber@example.com');
     expect(body.htmlContent).toContain(`contentplatform://reset-password?token=${token}`);
     expect(body.textContent).toContain(`contentplatform://reset-password?token=${token}`);
@@ -32,9 +36,13 @@ describe('Brevo password reset email', () => {
   });
 
   it('returns only a safe provider error category when Brevo rejects the message', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('provider detail', { status: 401 })));
-    await expect(sendPasswordResetEmail('subscriber@example.com', 'token'))
-      .rejects.toMatchObject<Partial<EmailDeliveryError>>({ reason: 'provider_rejected' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('provider detail', { status: 401 })),
+    );
+    await expect(sendPasswordResetEmail('subscriber@example.com', 'token')).rejects.toMatchObject<
+      Partial<EmailDeliveryError>
+    >({ reason: 'provider_rejected' });
   });
 
   it('does not try a send when Brevo configuration is incomplete', async () => {
@@ -42,8 +50,9 @@ describe('Brevo password reset email', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(sendPasswordResetEmail('subscriber@example.com', 'token'))
-      .rejects.toMatchObject<Partial<EmailDeliveryError>>({ reason: 'not_configured' });
+    await expect(sendPasswordResetEmail('subscriber@example.com', 'token')).rejects.toMatchObject<
+      Partial<EmailDeliveryError>
+    >({ reason: 'not_configured' });
     expect(fetchMock).not.toHaveBeenCalled();
     brevoConfig.BREVO_API_KEY = 'test-api-key';
   });

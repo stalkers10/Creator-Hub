@@ -58,7 +58,7 @@ npm install
 cp .env.example .env
 cp apps/api/.env.example apps/api/.env      # set JWT_SECRET to a long random string
 cp apps/mobile/.env.example apps/mobile/.env
- 
+
 # 3. Start PostgreSQL and create the tables
 npm run db:up
 npm run db:migrate

@@ -4,7 +4,8 @@ import * as authService from './auth.service';
 import { forbidden } from '../../lib/errors';
 
 export const register: RequestHandler = async (req, res) => {
-  if (req.body.role === 'admin') throw forbidden('Admin accounts require an authorized internal process');
+  if (req.body.role === 'admin')
+    throw forbidden('Admin accounts require an authorized internal process');
   const result = await authService.register(req.body);
   res.status(201).json(result);
 };
@@ -16,7 +17,10 @@ export const login: RequestHandler = async (req, res) => {
 
 export const forgotPassword: RequestHandler = async (req, res) => {
   await authService.requestPasswordReset(req.body);
-  res.json({ message: 'If an account exists for that email, password reset instructions will be sent if email delivery is available.' });
+  res.json({
+    message:
+      'If an account exists for that email, password reset instructions will be sent if email delivery is available.',
+  });
 };
 
 export const resetPassword: RequestHandler = async (req, res) => {

@@ -13,7 +13,7 @@ import { colors } from '@/theme/colors';
 
 export default function ResetPasswordScreen() {
   const params = useLocalSearchParams<{ token?: string | string[] }>();
-  const token = Array.isArray(params.token) ? params.token[0] ?? '' : params.token ?? '';
+  const token = Array.isArray(params.token) ? (params.token[0] ?? '') : (params.token ?? '');
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -25,7 +25,8 @@ export default function ResetPasswordScreen() {
     setError('');
     if (!token) return setError('This reset link is incomplete. Request a new one.');
     if (password.length < 8) return setError('Use a password with at least 8 characters.');
-    if (new TextEncoder().encode(password).byteLength > 72) return setError('Password must be 72 bytes or fewer.');
+    if (new TextEncoder().encode(password).byteLength > 72)
+      return setError('Password must be 72 bytes or fewer.');
     if (password !== confirmPassword) return setError('Your passwords do not match.');
 
     setLoading(true);
@@ -60,14 +61,37 @@ export default function ResetPasswordScreen() {
             <Body>Choose a password with at least 8 characters.</Body>
           </View>
           <View style={styles.form}>
-            <TextField label="New password" placeholder="At least 8 characters" passwordToggle textContentType="newPassword" autoComplete="new-password" value={password} onChangeText={setPassword} returnKeyType="next" />
-            <TextField label="Confirm new password" placeholder="Enter the password again" passwordToggle textContentType="newPassword" autoComplete="new-password" value={confirmPassword} onChangeText={setConfirmPassword} returnKeyType="done" onSubmitEditing={submit} />
+            <TextField
+              label="New password"
+              placeholder="At least 8 characters"
+              passwordToggle
+              textContentType="newPassword"
+              autoComplete="new-password"
+              value={password}
+              onChangeText={setPassword}
+              returnKeyType="next"
+            />
+            <TextField
+              label="Confirm new password"
+              placeholder="Enter the password again"
+              passwordToggle
+              textContentType="newPassword"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              returnKeyType="done"
+              onSubmitEditing={submit}
+            />
             {error ? <ErrorMessage message={error} /> : null}
             <Button label="Update password" loading={loading} onPress={submit} />
           </View>
         </>
       )}
-      {!complete ? <Link href="/(auth)/forgot-password" style={styles.link}>Request a new reset link</Link> : null}
+      {!complete ? (
+        <Link href="/(auth)/forgot-password" style={styles.link}>
+          Request a new reset link
+        </Link>
+      ) : null}
     </Screen>
   );
 }
@@ -76,5 +100,11 @@ const styles = StyleSheet.create({
   header: { gap: 10, marginTop: 35 },
   form: { gap: 16, marginTop: 12 },
   notice: { gap: 16, padding: 18, borderRadius: 14, backgroundColor: colors.secondary },
-  link: { textAlign: 'center', color: colors.primary, fontWeight: '700', marginTop: 'auto', padding: 12 },
+  link: {
+    textAlign: 'center',
+    color: colors.primary,
+    fontWeight: '700',
+    marginTop: 'auto',
+    padding: 12,
+  },
 });

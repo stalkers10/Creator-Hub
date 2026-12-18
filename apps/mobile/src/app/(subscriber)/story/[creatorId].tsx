@@ -13,21 +13,97 @@ export default function StoryViewerScreen() {
   const router = useRouter();
   const query = useStories();
   const [selectedIndex, setSelectedIndex] = useState<number | undefined>();
-  if (query.isLoading) return <View style={styles.center}><LoadingState label="Opening story" /></View>;
-  if (query.isError) return <View style={styles.center}><ErrorState message={query.error.message} onRetry={() => void query.refetch()} /><Pressable onPress={() => router.back()}><Text style={styles.link}>Close</Text></Pressable></View>;
-  const initialIndex = Math.max(0, query.data?.findIndex((item) => item.creator.id === creatorId) ?? 0);
+  if (query.isLoading)
+    return (
+      <View style={styles.center}>
+        <LoadingState label="Opening story" />
+      </View>
+    );
+  if (query.isError)
+    return (
+      <View style={styles.center}>
+        <ErrorState message={query.error.message} onRetry={() => void query.refetch()} />
+        <Pressable onPress={() => router.back()}>
+          <Text style={styles.link}>Close</Text>
+        </Pressable>
+      </View>
+    );
+  const initialIndex = Math.max(
+    0,
+    query.data?.findIndex((item) => item.creator.id === creatorId) ?? 0,
+  );
   const index = selectedIndex ?? initialIndex;
   const story = query.data?.[index];
-  if (!story) return <View style={styles.center}><Text style={styles.body}>No stories are available right now.</Text><Pressable onPress={() => router.back()}><Text style={styles.link}>Close</Text></Pressable></View>;
+  if (!story)
+    return (
+      <View style={styles.center}>
+        <Text style={styles.body}>No stories are available right now.</Text>
+        <Pressable onPress={() => router.back()}>
+          <Text style={styles.link}>Close</Text>
+        </Pressable>
+      </View>
+    );
 
   return (
     <View style={styles.screen}>
-      {story.imageUrl ? <Image source={{ uri: story.imageUrl }} contentFit="cover" style={StyleSheet.absoluteFill} /> : <View style={[StyleSheet.absoluteFill, styles.backdrop]} />}
+      {story.imageUrl ? (
+        <Image
+          source={{ uri: story.imageUrl }}
+          contentFit="cover"
+          style={StyleSheet.absoluteFill}
+        />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, styles.backdrop]} />
+      )}
       <View style={styles.scrim} />
-      <View style={styles.progress}>{query.data?.map((item, position) => <View key={item.id} style={styles.track}><View style={[styles.bar, position <= index && styles.barOn]} /></View>)}</View>
-      <View style={styles.top}><View style={styles.creator}><Avatar name={story.creator.displayName} uri={story.creator.profilePicture} size={40} /><View><Text style={styles.creatorName}>{story.creator.displayName}</Text><Text style={styles.time}>Today</Text></View></View><Pressable accessibilityRole="button" accessibilityLabel="Close story" onPress={() => router.back()} style={styles.close}><Text style={styles.closeText}>×</Text></Pressable></View>
-      <View style={styles.storyCaption}><DemoBadge /><Text style={styles.caption}>{story.caption}</Text></View>
-      <View style={styles.nav}><Pressable accessibilityRole="button" accessibilityLabel="Previous story" onPress={() => setSelectedIndex((value) => Math.max(0, (value ?? initialIndex) - 1))} style={styles.navZone} /><Pressable accessibilityRole="button" accessibilityLabel="Next story" onPress={() => index < (query.data?.length ?? 1) - 1 ? setSelectedIndex((value) => Math.min((query.data?.length ?? 1) - 1, (value ?? initialIndex) + 1)) : router.back()} style={styles.navZone} /></View>
+      <View style={styles.progress}>
+        {query.data?.map((item, position) => (
+          <View key={item.id} style={styles.track}>
+            <View style={[styles.bar, position <= index && styles.barOn]} />
+          </View>
+        ))}
+      </View>
+      <View style={styles.top}>
+        <View style={styles.creator}>
+          <Avatar name={story.creator.displayName} uri={story.creator.profilePicture} size={40} />
+          <View>
+            <Text style={styles.creatorName}>{story.creator.displayName}</Text>
+            <Text style={styles.time}>Today</Text>
+          </View>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close story"
+          onPress={() => router.back()}
+          style={styles.close}
+        >
+          <Text style={styles.closeText}>×</Text>
+        </Pressable>
+      </View>
+      <View style={styles.storyCaption}>
+        <DemoBadge />
+        <Text style={styles.caption}>{story.caption}</Text>
+      </View>
+      <View style={styles.nav}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Previous story"
+          onPress={() => setSelectedIndex((value) => Math.max(0, (value ?? initialIndex) - 1))}
+          style={styles.navZone}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Next story"
+          onPress={() =>
+            index < (query.data?.length ?? 1) - 1
+              ? setSelectedIndex((value) =>
+                  Math.min((query.data?.length ?? 1) - 1, (value ?? initialIndex) + 1),
+                )
+              : router.back()
+          }
+          style={styles.navZone}
+        />
+      </View>
     </View>
   );
 }
@@ -40,7 +116,16 @@ const styles = StyleSheet.create({
   track: { flex: 1, height: 3, borderRadius: 2, backgroundColor: '#FFFFFF66', overflow: 'hidden' },
   bar: { width: '0%', height: 3, backgroundColor: colors.surface },
   barOn: { width: '100%' },
-  top: { position: 'absolute', top: 70, left: 16, right: 16, zIndex: 2, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  top: {
+    position: 'absolute',
+    top: 70,
+    left: 16,
+    right: 16,
+    zIndex: 2,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   creator: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   creatorName: { color: colors.surface, fontWeight: '700' },
   time: { color: '#FFFFFFBB', fontSize: 11, marginTop: 3 },

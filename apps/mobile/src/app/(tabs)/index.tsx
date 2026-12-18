@@ -40,8 +40,9 @@ export default function HomeScreen() {
   const latestFeedQuota = feed.data?.pages.at(-1)?.quota;
   const quota = quotaQuery.data ?? latestFeedQuota;
 
-  const quotaBlocked = (feed.error instanceof ApiError && feed.error.code === 'QUOTA_EXHAUSTED')
-    || (quota != null && !quota.unlimited && quota.remainingSeconds === 0);
+  const quotaBlocked =
+    (feed.error instanceof ApiError && feed.error.code === 'QUOTA_EXHAUSTED') ||
+    (quota != null && !quota.unlimited && quota.remainingSeconds === 0);
 
   useEffect(() => {
     void registerDevice().catch(() => undefined);
@@ -60,13 +61,19 @@ export default function HomeScreen() {
         .then((nextQuota) => {
           updateQuota(nextQuota);
           if (!nextQuota.unlimited && nextQuota.remainingSeconds === 0) {
-            router.push({ pathname: '/paywall', params: nextQuota.resetsAt ? { resetsAt: nextQuota.resetsAt } : {} });
+            router.push({
+              pathname: '/paywall',
+              params: nextQuota.resetsAt ? { resetsAt: nextQuota.resetsAt } : {},
+            });
           }
         })
         .catch((err) => {
           if (err instanceof ApiError && err.code === 'QUOTA_EXHAUSTED') {
             const details = err.details as { resetsAt?: string } | undefined;
-            router.push({ pathname: '/paywall', params: details?.resetsAt ? { resetsAt: details.resetsAt } : {} });
+            router.push({
+              pathname: '/paywall',
+              params: details?.resetsAt ? { resetsAt: details.resetsAt } : {},
+            });
           }
         });
     }, HEARTBEAT_INTERVAL_SECONDS * 1000);
@@ -92,7 +99,12 @@ export default function HomeScreen() {
       {quota && !quota.unlimited ? (
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/paywall', params: quota.resetsAt ? { resetsAt: quota.resetsAt } : {} })}
+          onPress={() =>
+            router.push({
+              pathname: '/paywall',
+              params: quota.resetsAt ? { resetsAt: quota.resetsAt } : {},
+            })
+          }
           style={[styles.quotaBar, quotaBannerWarning && styles.quotaBarWarning]}
         >
           <Text style={[styles.quotaText, quotaBannerWarning && styles.quotaTextWarning]}>
@@ -100,13 +112,25 @@ export default function HomeScreen() {
               ? `Low free time: ${formatRemainingTime(quota.remainingSeconds)} left today`
               : `${formatRemainingTime(quota.remainingSeconds)} free viewing left today`}
           </Text>
-          <Text style={[styles.quotaAction, quotaBannerWarning && styles.quotaTextWarning]}>Go unlimited →</Text>
+          <Text style={[styles.quotaAction, quotaBannerWarning && styles.quotaTextWarning]}>
+            Go unlimited →
+          </Text>
         </Pressable>
       ) : null}
 
       <View style={styles.filterRow}>
-        <Button label="For You" variant={filter === 'for-you' ? 'primary' : 'secondary'} onPress={() => setFilter('for-you')} style={styles.filterButton} />
-        <Button label="Following" variant={filter === 'following' ? 'primary' : 'secondary'} onPress={() => setFilter('following')} style={styles.filterButton} />
+        <Button
+          label="For You"
+          variant={filter === 'for-you' ? 'primary' : 'secondary'}
+          onPress={() => setFilter('for-you')}
+          style={styles.filterButton}
+        />
+        <Button
+          label="Following"
+          variant={filter === 'following' ? 'primary' : 'secondary'}
+          onPress={() => setFilter('following')}
+          style={styles.filterButton}
+        />
       </View>
 
       {quotaBlocked ? (
@@ -114,7 +138,12 @@ export default function HomeScreen() {
           title="Free daily viewing time used up"
           message="Subscribe to any creator plan for unlimited access, or wait until your daily quota resets."
           actionLabel="View plans"
-          onAction={() => router.push({ pathname: '/paywall', params: quota?.resetsAt ? { resetsAt: quota.resetsAt } : {} })}
+          onAction={() =>
+            router.push({
+              pathname: '/paywall',
+              params: quota?.resetsAt ? { resetsAt: quota.resetsAt } : {},
+            })
+          }
         />
       ) : feed.isLoading ? (
         <LoadingState label="Finding something for you" />
@@ -124,15 +153,42 @@ export default function HomeScreen() {
         <>
           {stories.length ? (
             <>
-              <View style={styles.sectionHead}><Text style={styles.sectionTitle}>Creator stories</Text><Text style={styles.sectionAside}>Today</Text></View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
-                {stories.map((story) => <StoryAvatar key={story.id} story={story} />)}
+              <View style={styles.sectionHead}>
+                <Text style={styles.sectionTitle}>Creator stories</Text>
+                <Text style={styles.sectionAside}>Today</Text>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.stories}
+              >
+                {stories.map((story) => (
+                  <StoryAvatar key={story.id} story={story} />
+                ))}
               </ScrollView>
             </>
           ) : null}
-          <View style={styles.sectionHead}><Text style={styles.sectionTitle}>{filter === 'for-you' ? 'Made for you' : 'From your creators'}</Text></View>
-          {posts.length ? posts.map((post) => <ContentCard key={post.id} post={post} />) : <EmptyState title="No posts yet" message="Follow a few creators and their latest work will show up here." />}
-          {feed.hasNextPage ? <Button label="Load more posts" variant="secondary" loading={feed.isFetchingNextPage} onPress={() => void feed.fetchNextPage()} /> : null}
+          <View style={styles.sectionHead}>
+            <Text style={styles.sectionTitle}>
+              {filter === 'for-you' ? 'Made for you' : 'From your creators'}
+            </Text>
+          </View>
+          {posts.length ? (
+            posts.map((post) => <ContentCard key={post.id} post={post} />)
+          ) : (
+            <EmptyState
+              title="No posts yet"
+              message="Follow a few creators and their latest work will show up here."
+            />
+          )}
+          {feed.hasNextPage ? (
+            <Button
+              label="Load more posts"
+              variant="secondary"
+              loading={feed.isFetchingNextPage}
+              onPress={() => void feed.fetchNextPage()}
+            />
+          ) : null}
         </>
       ) : null}
     </Screen>
@@ -159,7 +215,12 @@ const styles = StyleSheet.create({
   quotaAction: { color: colors.primary, fontSize: 12, fontWeight: '800' },
   filterRow: { flexDirection: 'row', gap: 10 },
   filterButton: { flex: 1 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
   sectionTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   sectionAside: { color: colors.textMuted, fontSize: 12 },
   stories: { gap: 12, paddingVertical: 4 },

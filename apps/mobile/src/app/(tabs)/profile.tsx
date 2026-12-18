@@ -25,9 +25,14 @@ export default function ProfileScreen() {
 
   async function signOut() {
     setLogoutError('');
-    try { await logout(); }
-    catch (cause) { setLogoutError(cause instanceof Error ? cause.message : 'Signed out locally.'); }
-    finally { setVisitorMode(false); router.replace('/(auth)'); }
+    try {
+      await logout();
+    } catch (cause) {
+      setLogoutError(cause instanceof Error ? cause.message : 'Signed out locally.');
+    } finally {
+      setVisitorMode(false);
+      router.replace('/(auth)');
+    }
   }
 
   function openAuth(path: '/(auth)/account-type' | '/(auth)/login') {
@@ -40,7 +45,10 @@ export default function ProfileScreen() {
     creatorMode.mutate(
       { enable, displayName: profile.data?.name },
       {
-        onError: (cause) => setModeError(cause instanceof ApiError ? cause.message : 'Could not update creator mode.'),
+        onError: (cause) =>
+          setModeError(
+            cause instanceof ApiError ? cause.message : 'Could not update creator mode.',
+          ),
       },
     );
   }
@@ -49,34 +57,63 @@ export default function ProfileScreen() {
     return (
       <Screen>
         <Heading>Visitor mode</Heading>
-        <Body>Sign in or create an account to follow creators, like or comment on posts, manage subscriptions, or become a creator.</Body>
+        <Body>
+          Sign in or create an account to follow creators, like or comment on posts, manage
+          subscriptions, or become a creator.
+        </Body>
         <Button label="Create an account" onPress={() => openAuth('/(auth)/account-type')} />
         <Button label="Sign in" variant="secondary" onPress={() => openAuth('/(auth)/login')} />
       </Screen>
     );
   }
 
-  if (profile.isLoading) return <Screen><LoadingState label="Loading your profile" /></Screen>;
-  if (profile.isError || !profile.data) return <Screen><ErrorState message={profile.error?.message ?? 'Profile unavailable.'} onRetry={() => void profile.refetch()} /></Screen>;
+  if (profile.isLoading)
+    return (
+      <Screen>
+        <LoadingState label="Loading your profile" />
+      </Screen>
+    );
+  if (profile.isError || !profile.data)
+    return (
+      <Screen>
+        <ErrorState
+          message={profile.error?.message ?? 'Profile unavailable.'}
+          onRetry={() => void profile.refetch()}
+        />
+      </Screen>
+    );
 
   const isCreator = profile.data.role === 'creator';
 
   return (
     <Screen>
-      <View style={styles.heading}><Text style={styles.title}>Profile</Text></View>
+      <View style={styles.heading}>
+        <Text style={styles.title}>Profile</Text>
+      </View>
       <Card style={styles.profileCard}>
         <Avatar name={profile.data.name} uri={profile.data.profilePicture} size={76} />
         <View style={styles.profileInfo}>
           <Text style={styles.name}>{profile.data.name}</Text>
           <Text style={styles.email}>{profile.data.email}</Text>
-          <Text style={styles.role}>{profile.data.role[0].toUpperCase() + profile.data.role.slice(1)} account</Text>
+          <Text style={styles.role}>
+            {profile.data.role[0].toUpperCase() + profile.data.role.slice(1)} account
+          </Text>
           {profile.data.bio ? <Text style={styles.bio}>{profile.data.bio}</Text> : null}
         </View>
-        <Link href={isCreator ? '/(subscriber)/profile/creator-edit' : '/(subscriber)/profile/edit'} asChild>
-          <Pressable accessibilityRole="link" style={styles.edit}><Text style={styles.editText}>Edit</Text></Pressable>
+        <Link
+          href={isCreator ? '/(subscriber)/profile/creator-edit' : '/(subscriber)/profile/edit'}
+          asChild
+        >
+          <Pressable accessibilityRole="link" style={styles.edit}>
+            <Text style={styles.editText}>Edit</Text>
+          </Pressable>
         </Link>
       </Card>
-      {profile.data.createdAt ? <Text style={styles.email}>Member since {new Date(profile.data.createdAt).toLocaleDateString()}</Text> : null}
+      {profile.data.createdAt ? (
+        <Text style={styles.email}>
+          Member since {new Date(profile.data.createdAt).toLocaleDateString()}
+        </Text>
+      ) : null}
       {isCreator && profile.data.creatorStats ? (
         <Card style={styles.stats}>
           <Stat label="Published posts" value={profile.data.creatorStats.publishedPostCount} />
@@ -85,8 +122,14 @@ export default function ProfileScreen() {
       ) : null}
       {profile.data.role === 'subscriber' && profile.data.subscriberStats ? (
         <Card style={styles.stats}>
-          <Stat label="Active subscriptions" value={profile.data.subscriberStats.activeSubscriptionCount} />
-          <Stat label="Followed creators" value={profile.data.subscriberStats.followedCreatorCount} />
+          <Stat
+            label="Active subscriptions"
+            value={profile.data.subscriberStats.activeSubscriptionCount}
+          />
+          <Stat
+            label="Followed creators"
+            value={profile.data.subscriberStats.followedCreatorCount}
+          />
         </Card>
       ) : null}
 
@@ -94,7 +137,9 @@ export default function ProfileScreen() {
         <View style={styles.modeCopy}>
           <Text style={styles.menuTitle}>Creator mode</Text>
           <Text style={styles.menuDetail}>
-            {isCreator ? 'Switch off to browse strictly as a subscriber.' : 'Switch on to publish posts, offer plans, and view analytics.'}
+            {isCreator
+              ? 'Switch off to browse strictly as a subscriber.'
+              : 'Switch on to publish posts, offer plans, and view analytics.'}
           </Text>
         </View>
         <Switch
@@ -105,34 +150,71 @@ export default function ProfileScreen() {
           trackColor={{ false: colors.border, true: colors.primary }}
         />
       </Card>
-      {modeError ? <Text accessibilityRole="alert" style={styles.error}>{modeError}</Text> : null}
+      {modeError ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {modeError}
+        </Text>
+      ) : null}
 
       <Text style={styles.section}>Your CreatorHub</Text>
       <Card style={styles.menu}>
         {isCreator ? (
           <>
-            <MenuLink href="/(subscriber)/profile/dashboard" title="Creator dashboard" detail="Views, likes, comments, and subscriber stats" />
+            <MenuLink
+              href="/(subscriber)/profile/dashboard"
+              title="Creator dashboard"
+              detail="Views, likes, comments, and subscriber stats"
+            />
             <View style={styles.rule} />
-            <MenuLink href="/(subscriber)/profile/plans" title="Membership plans" detail="Manage prices, benefits, and availability" />
+            <MenuLink
+              href="/(subscriber)/profile/plans"
+              title="Membership plans"
+              detail="Manage prices, benefits, and availability"
+            />
             <View style={styles.rule} />
           </>
         ) : null}
-        <MenuLink href="/(tabs)/subscriptions" title="Memberships" detail="Manage your creator subscriptions" />
+        <MenuLink
+          href="/(tabs)/subscriptions"
+          title="Memberships"
+          detail="Manage your creator subscriptions"
+        />
         <View style={styles.rule} />
-        <MenuLink href="/(subscriber)/profile/payments" title="Payment history" detail="Review and verify mobile money payments" />
+        <MenuLink
+          href="/(subscriber)/profile/payments"
+          title="Payment history"
+          detail="Review and verify mobile money payments"
+        />
         <View style={styles.rule} />
-        <MenuLink href="/(subscriber)/profile/saved" title="Saved content" detail="Posts you bookmarked" />
+        <MenuLink
+          href="/(subscriber)/profile/saved"
+          title="Saved content"
+          detail="Posts you bookmarked"
+        />
         <View style={styles.rule} />
-        <MenuLink href="/(subscriber)/profile/settings" title="Account settings" detail="Preferences and account details" />
+        <MenuLink
+          href="/(subscriber)/profile/settings"
+          title="Account settings"
+          detail="Preferences and account details"
+        />
       </Card>
-      {logoutError ? <Text accessibilityRole="alert" style={styles.error}>{logoutError}</Text> : null}
+      {logoutError ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {logoutError}
+        </Text>
+      ) : null}
       <Button label="Sign out" variant="secondary" onPress={signOut} />
     </Screen>
   );
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
-  return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>;
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
 }
 
 type ProfileHref =
@@ -144,7 +226,17 @@ type ProfileHref =
   | '/(subscriber)/profile/payments';
 
 function MenuLink({ href, title, detail }: { href: ProfileHref; title: string; detail: string }) {
-  return <Link href={href} asChild><Pressable accessibilityRole="link" style={styles.menuLink}><View style={styles.menuCopy}><Text style={styles.menuTitle}>{title}</Text><Text style={styles.menuDetail}>{detail}</Text></View><Text style={styles.chevron}>›</Text></Pressable></Link>;
+  return (
+    <Link href={href} asChild>
+      <Pressable accessibilityRole="link" style={styles.menuLink}>
+        <View style={styles.menuCopy}>
+          <Text style={styles.menuTitle}>{title}</Text>
+          <Text style={styles.menuDetail}>{detail}</Text>
+        </View>
+        <Text style={styles.chevron}>›</Text>
+      </Pressable>
+    </Link>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -157,7 +249,12 @@ const styles = StyleSheet.create({
   stat: { alignItems: 'center', gap: 4, paddingVertical: 6 },
   statValue: { color: colors.text, fontSize: 18, fontWeight: '700' },
   statLabel: { color: colors.textMuted, fontSize: 12 },
-  modeCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  modeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
   modeCopy: { flex: 1, gap: 4 },
   name: { color: colors.text, fontSize: 17, fontWeight: '700' },
   email: { color: colors.textMuted, fontSize: 13 },
@@ -166,7 +263,12 @@ const styles = StyleSheet.create({
   editText: { color: colors.primary, fontWeight: '700' },
   section: { color: colors.text, fontSize: 17, fontWeight: '700' },
   menu: { paddingHorizontal: 16, paddingVertical: 4, gap: 0 },
-  menuLink: { minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  menuLink: {
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   menuCopy: { gap: 4, flex: 1, paddingRight: 8 },
   menuTitle: { color: colors.text, fontSize: 14, fontWeight: '700' },
   menuDetail: { color: colors.textMuted, fontSize: 12 },

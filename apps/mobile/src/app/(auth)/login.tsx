@@ -26,21 +26,56 @@ export default function LoginScreen() {
       await login({ email: email.trim().toLowerCase(), password });
       router.replace('/(tabs)');
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Unable to sign in. Check your connection and try again.');
-    } finally { setLoading(false); }
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'Unable to sign in. Check your connection and try again.',
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
     <Screen>
-      <View style={styles.header}><Heading>Welcome back</Heading><Body>Sign in to continue to your CreatorHub.</Body></View>
+      <View style={styles.header}>
+        <Heading>Welcome back</Heading>
+        <Body>Sign in to continue to your CreatorHub.</Body>
+      </View>
       <View style={styles.form}>
-        <TextField label="Email address" placeholder="you@example.com" keyboardType="email-address" textContentType="emailAddress" autoComplete="email" value={email} onChangeText={setEmail} returnKeyType="next" />
-        <TextField label="Password" placeholder="Enter your password" passwordToggle textContentType="password" autoComplete="current-password" value={password} onChangeText={setPassword} returnKeyType="done" onSubmitEditing={submit} />
-        <Link href="/(auth)/forgot-password" style={styles.forgot}>Forgot password?</Link>
+        <TextField
+          label="Email address"
+          placeholder="you@example.com"
+          keyboardType="email-address"
+          textContentType="emailAddress"
+          autoComplete="email"
+          value={email}
+          onChangeText={setEmail}
+          returnKeyType="next"
+        />
+        <TextField
+          label="Password"
+          placeholder="Enter your password"
+          passwordToggle
+          textContentType="password"
+          autoComplete="current-password"
+          value={password}
+          onChangeText={setPassword}
+          returnKeyType="done"
+          onSubmitEditing={submit}
+        />
+        <Link href="/(auth)/forgot-password" style={styles.forgot}>
+          Forgot password?
+        </Link>
         {error ? <ErrorMessage message={error} /> : null}
         <Button label="Sign in" loading={loading} onPress={submit} />
       </View>
-      <View style={styles.footer}><Body>New to CreatorHub?</Body><Link href="/(auth)/account-type" style={styles.link}>Create an account</Link></View>
+      <View style={styles.footer}>
+        <Body>New to CreatorHub?</Body>
+        <Link href="/(auth)/account-type" style={styles.link}>
+          Create an account
+        </Link>
+      </View>
     </Screen>
   );
 }

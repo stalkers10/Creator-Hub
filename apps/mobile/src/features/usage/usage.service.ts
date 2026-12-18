@@ -29,10 +29,12 @@ export async function getTodayQuota(): Promise<LiveQuotaStatus> {
 
 export async function sendUsageHeartbeat(elapsed: number): Promise<LiveQuotaStatus> {
   if (subscriberDemoMode) return getTodayQuota();
-  return (await apiFetch<{ quota: LiveQuotaStatus }>('/usage/heartbeat', {
-    method: 'POST',
-    body: { elapsed },
-  })).quota;
+  return (
+    await apiFetch<{ quota: LiveQuotaStatus }>('/usage/heartbeat', {
+      method: 'POST',
+      body: { elapsed },
+    })
+  ).quota;
 }
 
 export async function getPublicPlans(): Promise<CreatorPlan[]> {

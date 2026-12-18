@@ -9,7 +9,11 @@ import { Platform } from 'react-native';
  * should produce a configuration error instead of silently targeting localhost.
  */
 function resolveApiUrl(rawUrl: string | undefined): string {
-  const cleaned = rawUrl?.trim().replace(/\/+$/, '').replace(/\/api\/v1$/i, '') ?? '';
+  const cleaned =
+    rawUrl
+      ?.trim()
+      .replace(/\/+$/, '')
+      .replace(/\/api\/v1$/i, '') ?? '';
   if (!cleaned || Platform.OS === 'web') return cleaned;
 
   try {

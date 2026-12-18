@@ -1,101 +1,131 @@
 import { Router } from 'express';
-import { MODERATION_STATUSES, PAYMENT_STATUSES, REPORT_TARGET_TYPES } from '@content-platform/shared';
+import {
+  MODERATION_STATUSES,
+  PAYMENT_STATUSES,
+  REPORT_TARGET_TYPES,
+} from '@content-platform/shared';
 import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { db } from '../../db';
-import { creatorProfiles, payments, posts, reports, subscriptionPlans, subscriptions, users } from '../../db/schema';
+import {
+  creatorProfiles,
+  payments,
+  posts,
+  reports,
+  subscriptionPlans,
+  subscriptions,
+  users,
+} from '../../db/schema';
 import { badRequest, notFound, unauthorized } from '../../lib/errors';
 import { requireAdmin, requireAuth } from '../../middleware/auth';
 
 export const adminRoutes: Router = Router();
 
 const uuidSchema = z.string().uuid();
-const listReportsQuerySchema = z.object({
-  status: z.enum(['open', 'resolved', 'dismissed']).optional(),
-  targetType: z.enum(REPORT_TARGET_TYPES).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-}).strict();
+const listReportsQuerySchema = z
+  .object({
+    status: z.enum(['open', 'resolved', 'dismissed']).optional(),
+    targetType: z.enum(REPORT_TARGET_TYPES).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
 
-const reviewReportBodySchema = z.object({
-  status: z.enum(['resolved', 'dismissed']),
-  moderationStatus: z.enum(MODERATION_STATUSES).optional(),
-  userStatus: z.enum(['active', 'suspended', 'banned']).optional(),
-}).strict();
+const reviewReportBodySchema = z
+  .object({
+    status: z.enum(['resolved', 'dismissed']),
+    moderationStatus: z.enum(MODERATION_STATUSES).optional(),
+    userStatus: z.enum(['active', 'suspended', 'banned']).optional(),
+  })
+  .strict();
 
-const moderatePostBodySchema = z.object({
-  moderationStatus: z.enum(MODERATION_STATUSES),
-}).strict();
+const moderatePostBodySchema = z
+  .object({
+    moderationStatus: z.enum(MODERATION_STATUSES),
+  })
+  .strict();
 
-const listUsersQuerySchema = z.object({
-  status: z.enum(['active', 'suspended', 'banned']).optional(),
-  role: z.enum(['subscriber', 'creator', 'admin']).optional(),
-  search: z.string().trim().max(80).default(''),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-}).strict();
+const listUsersQuerySchema = z
+  .object({
+    status: z.enum(['active', 'suspended', 'banned']).optional(),
+    role: z.enum(['subscriber', 'creator', 'admin']).optional(),
+    search: z.string().trim().max(80).default(''),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
 
-const updateUserStatusSchema = z.object({
-  status: z.enum(['active', 'suspended', 'banned']),
-}).strict();
+const updateUserStatusSchema = z
+  .object({
+    status: z.enum(['active', 'suspended', 'banned']),
+  })
+  .strict();
 
-const listTransactionsQuerySchema = z.object({
-  status: z.enum(PAYMENT_STATUSES).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-}).strict();
+const listTransactionsQuerySchema = z
+  .object({
+    status: z.enum(PAYMENT_STATUSES).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
 
 adminRoutes.use(requireAuth, requireAdmin);
 
 /** FR43: platform-wide summary metrics. */
 adminRoutes.get('/dashboard', async (_req, res) => {
-  const [
-    userCounts,
-    creatorCounts,
-    postCounts,
-    subscriptionCounts,
-    paymentCounts,
-    reportCounts,
-  ] = await Promise.all([
-    db.select({
-      total: count(),
-      active: sql<number>`count(*) filter (where ${users.status} = 'active')::int`,
-      suspended: sql<number>`count(*) filter (where ${users.status} = 'suspended')::int`,
-      banned: sql<number>`count(*) filter (where ${users.status} = 'banned')::int`,
-      creators: sql<number>`count(*) filter (where ${users.role} = 'creator')::int`,
-      subscribers: sql<number>`count(*) filter (where ${users.role} = 'subscriber')::int`,
-    }).from(users),
-    db.select({
-      total: count(),
-      pendingApproval: sql<number>`count(*) filter (where ${creatorProfiles.approvalStatus} = 'pending')::int`,
-      approved: sql<number>`count(*) filter (where ${creatorProfiles.approvalStatus} = 'approved')::int`,
-      rejected: sql<number>`count(*) filter (where ${creatorProfiles.approvalStatus} = 'rejected')::int`,
-    }).from(creatorProfiles),
-    db.select({
-      total: count(),
-      visible: sql<number>`count(*) filter (where ${posts.moderationStatus} = 'visible')::int`,
-      hidden: sql<number>`count(*) filter (where ${posts.moderationStatus} = 'hidden')::int`,
-      removed: sql<number>`count(*) filter (where ${posts.moderationStatus} = 'removed')::int`,
-    }).from(posts),
-    db.select({
-      total: count(),
-      active: sql<number>`count(*) filter (where ${subscriptions.status} = 'active')::int`,
-      pending: sql<number>`count(*) filter (where ${subscriptions.status} = 'pending')::int`,
-      cancelled: sql<number>`count(*) filter (where ${subscriptions.status} = 'cancelled')::int`,
-      expired: sql<number>`count(*) filter (where ${subscriptions.status} = 'expired')::int`,
-    }).from(subscriptions),
-    db.select({
-      total: count(),
-      success: sql<number>`count(*) filter (where ${payments.status} = 'success')::int`,
-      pending: sql<number>`count(*) filter (where ${payments.status} = 'pending')::int`,
-      failed: sql<number>`count(*) filter (where ${payments.status} = 'failed')::int`,
-      totalRevenueXaf: sql<number>`coalesce(sum(case when ${payments.status} = 'success' and ${payments.currency} = 'XAF' then ${payments.amount} else 0 end), 0)::int`,
-    }).from(payments),
-    db.select({
-      total: count(),
-      open: sql<number>`count(*) filter (where ${reports.status} = 'open')::int`,
-      resolved: sql<number>`count(*) filter (where ${reports.status} = 'resolved')::int`,
-      dismissed: sql<number>`count(*) filter (where ${reports.status} = 'dismissed')::int`,
-    }).from(reports),
-  ]);
+  const [userCounts, creatorCounts, postCounts, subscriptionCounts, paymentCounts, reportCounts] =
+    await Promise.all([
+      db
+        .select({
+          total: count(),
+          active: sql<number>`count(*) filter (where ${users.status} = 'active')::int`,
+          suspended: sql<number>`count(*) filter (where ${users.status} = 'suspended')::int`,
+          banned: sql<number>`count(*) filter (where ${users.status} = 'banned')::int`,
+          creators: sql<number>`count(*) filter (where ${users.role} = 'creator')::int`,
+          subscribers: sql<number>`count(*) filter (where ${users.role} = 'subscriber')::int`,
+        })
+        .from(users),
+      db
+        .select({
+          total: count(),
+          pendingApproval: sql<number>`count(*) filter (where ${creatorProfiles.approvalStatus} = 'pending')::int`,
+          approved: sql<number>`count(*) filter (where ${creatorProfiles.approvalStatus} = 'approved')::int`,
+          rejected: sql<number>`count(*) filter (where ${creatorProfiles.approvalStatus} = 'rejected')::int`,
+        })
+        .from(creatorProfiles),
+      db
+        .select({
+          total: count(),
+          visible: sql<number>`count(*) filter (where ${posts.moderationStatus} = 'visible')::int`,
+          hidden: sql<number>`count(*) filter (where ${posts.moderationStatus} = 'hidden')::int`,
+          removed: sql<number>`count(*) filter (where ${posts.moderationStatus} = 'removed')::int`,
+        })
+        .from(posts),
+      db
+        .select({
+          total: count(),
+          active: sql<number>`count(*) filter (where ${subscriptions.status} = 'active')::int`,
+          pending: sql<number>`count(*) filter (where ${subscriptions.status} = 'pending')::int`,
+          cancelled: sql<number>`count(*) filter (where ${subscriptions.status} = 'cancelled')::int`,
+          expired: sql<number>`count(*) filter (where ${subscriptions.status} = 'expired')::int`,
+        })
+        .from(subscriptions),
+      db
+        .select({
+          total: count(),
+          success: sql<number>`count(*) filter (where ${payments.status} = 'success')::int`,
+          pending: sql<number>`count(*) filter (where ${payments.status} = 'pending')::int`,
+          failed: sql<number>`count(*) filter (where ${payments.status} = 'failed')::int`,
+          totalRevenueXaf: sql<number>`coalesce(sum(case when ${payments.status} = 'success' and ${payments.currency} = 'XAF' then ${payments.amount} else 0 end), 0)::int`,
+        })
+        .from(payments),
+      db
+        .select({
+          total: count(),
+          open: sql<number>`count(*) filter (where ${reports.status} = 'open')::int`,
+          resolved: sql<number>`count(*) filter (where ${reports.status} = 'resolved')::int`,
+          dismissed: sql<number>`count(*) filter (where ${reports.status} = 'dismissed')::int`,
+        })
+        .from(reports),
+    ]);
 
   res.json({
     dashboard: {
@@ -153,15 +183,25 @@ adminRoutes.patch('/reports/:id', async (req, res) => {
     if (!existing) throw notFound('Report not found');
 
     if (input.moderationStatus && existing.targetType === 'post') {
-      await tx.update(posts).set({ moderationStatus: input.moderationStatus, updatedAt: new Date() })
+      await tx
+        .update(posts)
+        .set({ moderationStatus: input.moderationStatus, updatedAt: new Date() })
         .where(eq(posts.id, existing.targetId));
     }
     if (input.userStatus && existing.targetType === 'user') {
-      if (existing.targetId === adminId) throw badRequest('You cannot change your own account status');
-      await tx.update(users).set({ status: input.userStatus }).where(eq(users.id, existing.targetId));
+      if (existing.targetId === adminId)
+        throw badRequest('You cannot change your own account status');
+      await tx
+        .update(users)
+        .set({ status: input.userStatus })
+        .where(eq(users.id, existing.targetId));
     }
 
-    const [saved] = await tx.update(reports).set({ status: input.status }).where(eq(reports.id, id)).returning();
+    const [saved] = await tx
+      .update(reports)
+      .set({ status: input.status })
+      .where(eq(reports.id, id))
+      .returning();
     return saved!;
   });
 
@@ -174,7 +214,8 @@ adminRoutes.patch('/posts/:id/moderate', async (req, res) => {
   const { moderationStatus } = moderatePostBodySchema.parse(req.body);
 
   const moderated = await db.transaction(async (tx) => {
-    const [post] = await tx.update(posts)
+    const [post] = await tx
+      .update(posts)
       .set({ moderationStatus, updatedAt: new Date() })
       .where(eq(posts.id, id))
       .returning({
@@ -187,9 +228,12 @@ adminRoutes.patch('/posts/:id/moderate', async (req, res) => {
     if (!post) throw notFound('Post not found');
 
     if (moderationStatus !== 'visible') {
-      await tx.update(reports)
+      await tx
+        .update(reports)
         .set({ status: 'resolved' })
-        .where(and(eq(reports.targetType, 'post'), eq(reports.targetId, id), eq(reports.status, 'open')));
+        .where(
+          and(eq(reports.targetType, 'post'), eq(reports.targetId, id), eq(reports.status, 'open')),
+        );
     }
     return post;
   });
@@ -205,7 +249,9 @@ adminRoutes.get('/users', async (req, res) => {
   if (query.role) filters.push(eq(users.role, query.role));
   if (query.search) {
     const pattern = `%${query.search.replace(/[\\%_]/g, '\\$&')}%`;
-    filters.push(or(ilike(users.name, pattern), ilike(users.email, pattern), ilike(users.username, pattern))!);
+    filters.push(
+      or(ilike(users.name, pattern), ilike(users.email, pattern), ilike(users.username, pattern))!,
+    );
   }
 
   const rows = await db
@@ -236,20 +282,16 @@ adminRoutes.patch('/users/:id', async (req, res) => {
   const { status } = updateUserStatusSchema.parse(req.body);
   if (id === req.user.id) throw badRequest('You cannot modify your own account status');
 
-  const [updated] = await db
-    .update(users)
-    .set({ status })
-    .where(eq(users.id, id))
-    .returning({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      username: users.username,
-      role: users.role,
-      status: users.status,
-      isAdmin: users.isAdmin,
-      createdAt: users.createdAt,
-    });
+  const [updated] = await db.update(users).set({ status }).where(eq(users.id, id)).returning({
+    id: users.id,
+    name: users.name,
+    email: users.email,
+    username: users.username,
+    role: users.role,
+    status: users.status,
+    isAdmin: users.isAdmin,
+    createdAt: users.createdAt,
+  });
 
   if (!updated) throw notFound('User not found');
   res.json({ user: { ...updated, createdAt: updated.createdAt.toISOString() } });
@@ -283,7 +325,13 @@ adminRoutes.get('/transactions', async (req, res) => {
     .innerJoin(subscriptions, eq(subscriptions.id, payments.subscriptionId))
     .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, subscriptions.planId))
     .innerJoin(users, eq(users.id, subscriptions.userId))
-    .leftJoin(creatorProfiles, eq(creatorProfiles.id, sql`coalesce(${subscriptions.creatorId}, ${subscriptionPlans.creatorId})`))
+    .leftJoin(
+      creatorProfiles,
+      eq(
+        creatorProfiles.id,
+        sql`coalesce(${subscriptions.creatorId}, ${subscriptionPlans.creatorId})`,
+      ),
+    )
     .where(query.status ? eq(payments.status, query.status) : undefined)
     .orderBy(desc(payments.createdAt))
     .limit(query.limit);
@@ -298,17 +346,31 @@ adminRoutes.get('/transactions', async (req, res) => {
 });
 
 adminRoutes.get('/creators/pending', async (_req, res) => {
-  const creators = await db.select({ id: creatorProfiles.id, userId: users.id, displayName: creatorProfiles.displayName,
-    username: users.username, createdAt: creatorProfiles.createdAt })
-    .from(creatorProfiles).innerJoin(users, eq(users.id, creatorProfiles.userId))
-    .where(eq(creatorProfiles.approvalStatus, 'pending')).orderBy(desc(creatorProfiles.createdAt));
+  const creators = await db
+    .select({
+      id: creatorProfiles.id,
+      userId: users.id,
+      displayName: creatorProfiles.displayName,
+      username: users.username,
+      createdAt: creatorProfiles.createdAt,
+    })
+    .from(creatorProfiles)
+    .innerJoin(users, eq(users.id, creatorProfiles.userId))
+    .where(eq(creatorProfiles.approvalStatus, 'pending'))
+    .orderBy(desc(creatorProfiles.createdAt));
   res.json({ creators });
 });
 adminRoutes.patch('/creators/:id/approval', async (req, res) => {
   const id = uuidSchema.parse(req.params.id);
-  const { approvalStatus } = z.object({ approvalStatus: z.enum(['approved', 'rejected']) }).strict().parse(req.body);
-  const [creator] = await db.update(creatorProfiles).set({ approvalStatus })
-    .where(eq(creatorProfiles.id, id)).returning({ id: creatorProfiles.id, approvalStatus: creatorProfiles.approvalStatus });
+  const { approvalStatus } = z
+    .object({ approvalStatus: z.enum(['approved', 'rejected']) })
+    .strict()
+    .parse(req.body);
+  const [creator] = await db
+    .update(creatorProfiles)
+    .set({ approvalStatus })
+    .where(eq(creatorProfiles.id, id))
+    .returning({ id: creatorProfiles.id, approvalStatus: creatorProfiles.approvalStatus });
   if (!creator) throw notFound('Creator profile not found');
   res.json({ creator });
 });

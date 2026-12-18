@@ -47,21 +47,40 @@ export default function PaymentHistoryScreen() {
                 <Text style={styles.plan}>{item.planName}</Text>
                 {item.creatorName ? <Text style={styles.muted}>{item.creatorName}</Text> : null}
               </View>
-              <Text style={[styles.status, item.status === 'success' ? styles.success : item.status === 'failed' ? styles.failed : styles.pending]}>
+              <Text
+                style={[
+                  styles.status,
+                  item.status === 'success'
+                    ? styles.success
+                    : item.status === 'failed'
+                      ? styles.failed
+                      : styles.pending,
+                ]}
+              >
                 {item.status}
               </Text>
             </View>
             <View style={styles.divider} />
             <View style={styles.row}>
               <Text style={styles.amount}>{formatPlanPrice(item.amount, item.currency)}</Text>
-              <Text style={styles.muted}>{item.operator.toUpperCase()} · {item.phoneNumber}</Text>
+              <Text style={styles.muted}>
+                {item.operator.toUpperCase()} · {item.phoneNumber}
+              </Text>
             </View>
             <Text style={styles.muted}>
-              {new Date(item.createdAt).toLocaleString()}{item.isRenewal ? ' · Renewal' : ''}
+              {new Date(item.createdAt).toLocaleString()}
+              {item.isRenewal ? ' · Renewal' : ''}
             </Text>
-            {item.providerReference ? <Text style={styles.ref}>Ref: {item.providerReference}</Text> : null}
+            {item.providerReference ? (
+              <Text style={styles.ref}>Ref: {item.providerReference}</Text>
+            ) : null}
             {item.status === 'pending' ? (
-              <Button label="Verify status" variant="secondary" loading={verify.isPending} onPress={() => void verifyPending(item.id)} />
+              <Button
+                label="Verify status"
+                variant="secondary"
+                loading={verify.isPending}
+                onPress={() => void verifyPending(item.id)}
+              />
             ) : null}
           </Card>
         ))

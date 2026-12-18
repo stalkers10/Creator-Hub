@@ -3,11 +3,13 @@ import type { RequestHandler } from 'express';
 type WindowState = { startedAt: number; count: number };
 
 /** Per-process IP limiter. Keep reset requests bounded even when the email is unknown. */
-export function createPasswordResetRateLimit(options: {
-  windowMs?: number;
-  maxRequests?: number;
-  now?: () => number;
-} = {}): RequestHandler {
+export function createPasswordResetRateLimit(
+  options: {
+    windowMs?: number;
+    maxRequests?: number;
+    now?: () => number;
+  } = {},
+): RequestHandler {
   const windowMs = options.windowMs ?? 15 * 60 * 1000;
   const maxRequests = options.maxRequests ?? 5;
   const now = options.now ?? Date.now;
@@ -30,10 +32,16 @@ export function createPasswordResetRateLimit(options: {
     }
 
     if (state.count >= maxRequests) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((state.startedAt + windowMs - currentTime) / 1000));
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((state.startedAt + windowMs - currentTime) / 1000),
+      );
       res.setHeader('Retry-After', String(retryAfterSeconds));
       res.status(429).json({
-        error: { code: 'RATE_LIMITED', message: 'Too many password reset requests. Please try again later.' },
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many password reset requests. Please try again later.',
+        },
       });
       return;
     }

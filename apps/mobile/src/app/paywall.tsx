@@ -38,10 +38,13 @@ export default function PaywallScreen() {
     <Screen>
       <Button label="Close" variant="text" onPress={() => router.back()} style={styles.back} />
       <View style={styles.hero}>
-        <View style={styles.badge}><Text style={styles.badgeText}>DAILY LIMIT REACHED</Text></View>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>DAILY LIMIT REACHED</Text>
+        </View>
         <Heading>Free daily viewing time is used up</Heading>
         <Body>
-          Your free viewing allowance resets at {formatResetTime(resetsAt)}. Subscribe to any creator plan for unlimited feed access.
+          Your free viewing allowance resets at {formatResetTime(resetsAt)}. Subscribe to any
+          creator plan for unlimited feed access.
         </Body>
       </View>
 
@@ -65,21 +68,36 @@ export default function PaywallScreen() {
             <View style={styles.planHeader}>
               <View style={styles.planCopy}>
                 <Text style={styles.planName}>{plan.name}</Text>
-                {plan.creatorDisplayName ? <Text style={styles.planCreator}>by {plan.creatorDisplayName}</Text> : null}
+                {plan.creatorDisplayName ? (
+                  <Text style={styles.planCreator}>by {plan.creatorDisplayName}</Text>
+                ) : null}
               </View>
-              <Text style={styles.planPrice}>{formatPlanPrice(plan.price ?? plan.priceXaf, plan.currency)}</Text>
+              <Text style={styles.planPrice}>
+                {formatPlanPrice(plan.price ?? plan.priceXaf, plan.currency)}
+              </Text>
             </View>
-            <Text style={styles.planMeta}>{formatDuration(plan.durationDays)} · {plan.durationDays} days</Text>
+            <Text style={styles.planMeta}>
+              {formatDuration(plan.durationDays)} · {plan.durationDays} days
+            </Text>
             {plan.description ? <Text style={styles.planDesc}>{plan.description}</Text> : null}
             {plan.benefits?.length ? (
               <View style={styles.benefits}>
-                {plan.benefits.map((benefit) => <Text key={benefit} style={styles.benefit}>• {benefit}</Text>)}
+                {plan.benefits.map((benefit) => (
+                  <Text key={benefit} style={styles.benefit}>
+                    • {benefit}
+                  </Text>
+                ))}
               </View>
             ) : null}
             {!isVisitor && plan.creatorId ? (
               <Button
                 label="Subscribe with Mobile Money"
-                onPress={() => router.push({ pathname: '/(subscriber)/checkout', params: { creatorId: plan.creatorId!, planId: plan.id } })}
+                onPress={() =>
+                  router.push({
+                    pathname: '/(subscriber)/checkout',
+                    params: { creatorId: plan.creatorId!, planId: plan.id },
+                  })
+                }
               />
             ) : null}
           </Card>
@@ -99,13 +117,24 @@ export default function PaywallScreen() {
 const styles = StyleSheet.create({
   back: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   hero: { gap: 10 },
-  badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: '#FFF5E3' },
+  badge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#FFF5E3',
+  },
   badgeText: { color: colors.warning, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
   visitorCard: { gap: 12 },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '700', marginTop: 4 },
   planCard: { gap: 10 },
-  planHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+  planHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
   planCopy: { flex: 1, gap: 3 },
   planName: { color: colors.text, fontSize: 16, fontWeight: '700' },
   planCreator: { color: colors.primary, fontSize: 12, fontWeight: '600' },

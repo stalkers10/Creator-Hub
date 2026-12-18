@@ -6,18 +6,25 @@ import { subscriberDemoMode } from '@/features/subscriber/demo-mode';
 import { assertSafeSubscriberPosts } from '@/features/subscriber/safe-content';
 import type { FeedResponse, HomeFilter } from '@/features/subscriber/types';
 
-export const feedKeys = { all: ['subscriber', 'feed'] as const, list: (filter: HomeFilter) => ['subscriber', 'feed', filter] as const };
+export const feedKeys = {
+  all: ['subscriber', 'feed'] as const,
+  list: (filter: HomeFilter) => ['subscriber', 'feed', filter] as const,
+};
 
 export async function getFeed(filter: HomeFilter, cursor?: string): Promise<FeedResponse> {
   if (subscriberDemoMode) {
     return {
       ...mockFeed,
-      posts: filter === 'following'
-        ? mockFeed.posts.filter((post) => post.creator.id === 'creator-ama' || post.creator.id === 'creator-malik')
-        : mockFeed.posts,
-      stories: filter === 'following'
-        ? mockFeed.stories.filter((story) => story.creator.isFollowing)
-        : mockFeed.stories,
+      posts:
+        filter === 'following'
+          ? mockFeed.posts.filter(
+              (post) => post.creator.id === 'creator-ama' || post.creator.id === 'creator-malik',
+            )
+          : mockFeed.posts,
+      stories:
+        filter === 'following'
+          ? mockFeed.stories.filter((story) => story.creator.isFollowing)
+          : mockFeed.stories,
     };
   }
   const params = new URLSearchParams({ limit: '20', following: String(filter === 'following') });
@@ -28,5 +35,11 @@ export async function getFeed(filter: HomeFilter, cursor?: string): Promise<Feed
 }
 
 export function useFeed(filter: HomeFilter) {
-  return useInfiniteQuery({ queryKey: feedKeys.list(filter), queryFn: ({ pageParam }) => getFeed(filter, pageParam), initialPageParam: undefined as string | undefined, getNextPageParam: (page) => page.nextCursor ?? undefined, retry: false });
+  return useInfiniteQuery({
+    queryKey: feedKeys.list(filter),
+    queryFn: ({ pageParam }) => getFeed(filter, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    retry: false,
+  });
 }

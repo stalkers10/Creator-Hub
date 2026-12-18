@@ -9,12 +9,17 @@ type Props = { children: ReactNode; scroll?: boolean };
 export function Screen({ children, scroll = true }: Props) {
   return (
     <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         {scroll ? (
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
-        ) : <View style={styles.content}>{children}</View>}
+        ) : (
+          <View style={styles.content}>{children}</View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

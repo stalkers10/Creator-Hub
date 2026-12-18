@@ -21,5 +21,10 @@ export async function getPostDetail(id: string): Promise<PostDetailResponse> {
 }
 
 export function usePostDetail(id: string) {
-  return useQuery({ queryKey: contentKeys.detail(id), queryFn: () => getPostDetail(id), enabled: Boolean(id), retry: false });
+  return useQuery({
+    queryKey: contentKeys.detail(id),
+    queryFn: () => getPostDetail(id),
+    enabled: Boolean(id),
+    retry: false,
+  });
 }

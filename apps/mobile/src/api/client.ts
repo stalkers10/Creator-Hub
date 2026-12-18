@@ -23,7 +23,11 @@ type RequestOptions = {
 /** Small fetch wrapper: adds the JSON headers, the access token and the device id. */
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (!API_URL) {
-    throw new ApiError(0, 'CONFIGURATION_ERROR', 'The API address is missing. Set EXPO_PUBLIC_API_URL in apps/mobile/.env and restart Expo.');
+    throw new ApiError(
+      0,
+      'CONFIGURATION_ERROR',
+      'The API address is missing. Set EXPO_PUBLIC_API_URL in apps/mobile/.env and restart Expo.',
+    );
   }
 
   let token: string | null;
@@ -31,7 +35,11 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   try {
     [token, deviceId] = await Promise.all([secureStorage.getAccessToken(), getOrCreateDeviceId()]);
   } catch {
-    throw new ApiError(0, 'CLIENT_STORAGE_ERROR', 'The app could not prepare secure session storage. Restart the app and try again.');
+    throw new ApiError(
+      0,
+      'CLIENT_STORAGE_ERROR',
+      'The app could not prepare secure session storage. Restart the app and try again.',
+    );
   }
 
   let response: Response;
@@ -46,7 +54,11 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
   } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach CreatorHub. Check that the API is running and that this device can reach your computer.');
+    throw new ApiError(
+      0,
+      'NETWORK_ERROR',
+      'Could not reach CreatorHub. Check that the API is running and that this device can reach your computer.',
+    );
   }
 
   if (response.status === 204) return undefined as T;

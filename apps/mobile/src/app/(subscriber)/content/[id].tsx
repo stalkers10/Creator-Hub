@@ -29,17 +29,43 @@ export default function ContentDetailScreen() {
   async function sendComment() {
     if (sending) return;
     if (!comment.trim()) return setError('Write a comment first.');
-    setSending(true); setError('');
+    setSending(true);
+    setError('');
     try {
       await addComment(id, comment);
-      if (subscriberDemoMode) setComments((items) => [{ id: `demo-comment-${Date.now()}`, userName: 'Alex', message: comment.trim(), createdAt: new Date().toISOString() }, ...items]);
+      if (subscriberDemoMode)
+        setComments((items) => [
+          {
+            id: `demo-comment-${Date.now()}`,
+            userName: 'Alex',
+            message: comment.trim(),
+            createdAt: new Date().toISOString(),
+          },
+          ...items,
+        ]);
       setComment('');
-    } catch (cause) { setError(cause instanceof ApiError ? cause.message : 'Could not add your comment.'); }
-    finally { setSending(false); }
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'Could not add your comment.');
+    } finally {
+      setSending(false);
+    }
   }
 
-  if (query.isLoading) return <Screen><LoadingState label="Loading post" /></Screen>;
-  if (query.isError || !query.data) return <Screen><ErrorState message={query.error?.message ?? 'Post unavailable.'} onRetry={() => void query.refetch()} /></Screen>;
+  if (query.isLoading)
+    return (
+      <Screen>
+        <LoadingState label="Loading post" />
+      </Screen>
+    );
+  if (query.isError || !query.data)
+    return (
+      <Screen>
+        <ErrorState
+          message={query.error?.message ?? 'Post unavailable.'}
+          onRetry={() => void query.refetch()}
+        />
+      </Screen>
+    );
   const { post } = query.data;
   const locked = post.isPremium && !post.viewerHasAccess;
   const visibleComments = [...comments, ...query.data.comments];
@@ -49,33 +75,94 @@ export default function ContentDetailScreen() {
       <Button label="Back" variant="text" onPress={() => router.back()} style={styles.back} />
       <DemoBadge />
       <ContentCard post={post} />
-      {!locked && post.media[0]?.mediaType === 'video' ? <Button label="Play video" variant="secondary" onPress={() => void Linking.openURL(post.media[0]!.url)} /> : null}
-      {locked ? <View style={styles.locked}><Heading style={styles.lockTitle}>Members only</Heading><Body>This creator’s full post is protected. The API must confirm your membership before returning its media.</Body><Link href={{ pathname: '/(subscriber)/creator/[id]', params: { id: post.creator.id } }} asChild><Button label="View membership options" /></Link></View> : null}
-      <View style={styles.creator}><Avatar name={post.creator.displayName} uri={post.creator.profilePicture} size={44} /><View style={styles.creatorCopy}><Text style={styles.creatorName}>{post.creator.displayName}</Text><Text style={styles.date}>{relativeTime(post.createdAt)}</Text></View><Link href={{ pathname: '/(subscriber)/creator/[id]', params: { id: post.creator.id } }} asChild><Button label="Profile" variant="secondary" /></Link></View>
-      <Heading style={styles.commentsTitle}>Comments</Heading>
-      <View style={styles.commentForm}><TextField label="Add a comment" placeholder="Share a kind thought…" value={comment} onChangeText={setComment} multiline style={styles.commentInput} /><Button label="Post" loading={sending} onPress={sendComment} /></View>
-      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      {visibleComments.length ? visibleComments.map((item) => (
-        <View key={item.id} style={styles.comment}>
-          <View style={styles.commentHead}>
-            <Text style={styles.userName}>{item.userName}</Text>
-            <View style={styles.commentMeta}>
-              <Text style={styles.date}>{relativeTime(item.createdAt)}</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  void reportTarget({ targetType: 'comment', targetId: item.id, reason: 'Inappropriate comment' })
-                    .then(() => Alert.alert('Reported', 'This comment has been reported for moderation.'))
-                    .catch((cause) => Alert.alert('Report failed', cause instanceof Error ? cause.message : 'Could not report comment.'));
-                }}
-              >
-                <Text style={styles.reportLink}>Report</Text>
-              </Pressable>
-            </View>
-          </View>
-          <Text style={styles.message}>{item.message}</Text>
+      {!locked && post.media[0]?.mediaType === 'video' ? (
+        <Button
+          label="Play video"
+          variant="secondary"
+          onPress={() => void Linking.openURL(post.media[0]!.url)}
+        />
+      ) : null}
+      {locked ? (
+        <View style={styles.locked}>
+          <Heading style={styles.lockTitle}>Members only</Heading>
+          <Body>
+            This creator’s full post is protected. The API must confirm your membership before
+            returning its media.
+          </Body>
+          <Link
+            href={{ pathname: '/(subscriber)/creator/[id]', params: { id: post.creator.id } }}
+            asChild
+          >
+            <Button label="View membership options" />
+          </Link>
         </View>
-      )) : <EmptyState title="Start the conversation" message="Be the first to leave a comment." />}
+      ) : null}
+      <View style={styles.creator}>
+        <Avatar name={post.creator.displayName} uri={post.creator.profilePicture} size={44} />
+        <View style={styles.creatorCopy}>
+          <Text style={styles.creatorName}>{post.creator.displayName}</Text>
+          <Text style={styles.date}>{relativeTime(post.createdAt)}</Text>
+        </View>
+        <Link
+          href={{ pathname: '/(subscriber)/creator/[id]', params: { id: post.creator.id } }}
+          asChild
+        >
+          <Button label="Profile" variant="secondary" />
+        </Link>
+      </View>
+      <Heading style={styles.commentsTitle}>Comments</Heading>
+      <View style={styles.commentForm}>
+        <TextField
+          label="Add a comment"
+          placeholder="Share a kind thought…"
+          value={comment}
+          onChangeText={setComment}
+          multiline
+          style={styles.commentInput}
+        />
+        <Button label="Post" loading={sending} onPress={sendComment} />
+      </View>
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
+      {visibleComments.length ? (
+        visibleComments.map((item) => (
+          <View key={item.id} style={styles.comment}>
+            <View style={styles.commentHead}>
+              <Text style={styles.userName}>{item.userName}</Text>
+              <View style={styles.commentMeta}>
+                <Text style={styles.date}>{relativeTime(item.createdAt)}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    void reportTarget({
+                      targetType: 'comment',
+                      targetId: item.id,
+                      reason: 'Inappropriate comment',
+                    })
+                      .then(() =>
+                        Alert.alert('Reported', 'This comment has been reported for moderation.'),
+                      )
+                      .catch((cause) =>
+                        Alert.alert(
+                          'Report failed',
+                          cause instanceof Error ? cause.message : 'Could not report comment.',
+                        ),
+                      );
+                  }}
+                >
+                  <Text style={styles.reportLink}>Report</Text>
+                </Pressable>
+              </View>
+            </View>
+            <Text style={styles.message}>{item.message}</Text>
+          </View>
+        ))
+      ) : (
+        <EmptyState title="Start the conversation" message="Be the first to leave a comment." />
+      )}
     </Screen>
   );
 }

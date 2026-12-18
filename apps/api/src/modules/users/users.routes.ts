@@ -1,7 +1,14 @@
 import { Router } from 'express';
 
 import { requireAuth } from '../../middleware/auth';
-import { getMe, getPublicUserProfile, patchCreatorMode, patchMe, patchMyPassword, patchMyPreferences } from './users.controller';
+import {
+  getMe,
+  getPublicUserProfile,
+  patchCreatorMode,
+  patchMe,
+  patchMyPassword,
+  patchMyPreferences,
+} from './users.controller';
 
 export const usersRoutes: Router = Router();
 

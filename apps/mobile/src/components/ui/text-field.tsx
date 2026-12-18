@@ -9,7 +9,14 @@ type Props = TextInputProps & {
   passwordToggle?: boolean;
 };
 
-export function TextField({ label, error, passwordToggle = false, secureTextEntry, style, ...props }: Props) {
+export function TextField({
+  label,
+  error,
+  passwordToggle = false,
+  secureTextEntry,
+  style,
+  ...props
+}: Props) {
   const [visible, setVisible] = useState(false);
   const secure = passwordToggle ? !visible : secureTextEntry;
   return (
@@ -36,7 +43,11 @@ export function TextField({ label, error, passwordToggle = false, secureTextEntr
           </Pressable>
         )}
       </View>
-      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -44,7 +55,16 @@ export function TextField({ label, error, passwordToggle = false, secureTextEntr
 const styles = StyleSheet.create({
   group: { gap: 8 },
   label: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  inputShell: { minHeight: 54, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 14, backgroundColor: colors.surface, paddingHorizontal: 15 },
+  inputShell: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 15,
+  },
   inputError: { borderColor: colors.danger },
   input: { flex: 1, minHeight: 52, color: colors.text, fontSize: 16 },
   toggle: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },

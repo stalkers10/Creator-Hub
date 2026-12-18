@@ -1,4 +1,11 @@
-import type { FeedPost, NotificationType, PaymentOperator, PaymentStatus, QuotaStatus, SubscriptionStatus } from '@content-platform/shared';
+import type {
+  FeedPost,
+  NotificationType,
+  PaymentOperator,
+  PaymentStatus,
+  QuotaStatus,
+  SubscriptionStatus,
+} from '@content-platform/shared';
 
 export type HomeFilter = 'for-you' | 'following';
 
@@ -88,7 +95,9 @@ export interface Membership {
   updatedAt?: string;
 }
 
-export interface MembershipsResponse { subscriptions: Membership[] }
+export interface MembershipsResponse {
+  subscriptions: Membership[];
+}
 
 export interface SubscriberNotification {
   id: string;
@@ -100,7 +109,9 @@ export interface SubscriberNotification {
   postId: string | null;
 }
 
-export interface NotificationsResponse { notifications: SubscriberNotification[] }
+export interface NotificationsResponse {
+  notifications: SubscriberNotification[];
+}
 
 export interface CommentSummary {
   id: string;
@@ -109,7 +120,10 @@ export interface CommentSummary {
   createdAt: string;
 }
 
-export interface PostDetailResponse { post: SubscriberPost; comments: CommentSummary[] }
+export interface PostDetailResponse {
+  post: SubscriberPost;
+  comments: CommentSummary[];
+}
 
 export interface PaymentRecord {
   id: string;

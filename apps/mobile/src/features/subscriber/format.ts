@@ -4,7 +4,9 @@ export function relativeTime(value: string): string {
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
   const days = Math.floor(seconds / 86400);
-  return days < 7 ? `${days}d ago` : new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return days < 7
+    ? `${days}d ago`
+    : new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 export function formatXaf(amount: number): string {
@@ -14,7 +16,9 @@ export function formatXaf(amount: number): string {
 /** Plan prices use whole XAF units and integer USD cents. */
 export function formatPlanPrice(amount: number, currency = 'XAF'): string {
   if (currency.toUpperCase() === 'USD') {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(amount / 100);
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(
+      amount / 100,
+    );
   }
   return formatXaf(amount);
 }

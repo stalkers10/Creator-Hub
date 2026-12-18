@@ -14,20 +14,42 @@ export default function RegistrationSuccessScreen() {
   return (
     <Screen>
       <View style={styles.hero}>
-        <View style={styles.check}><Text style={styles.checkText}>✓</Text></View>
+        <View style={styles.check}>
+          <Text style={styles.checkText}>✓</Text>
+        </View>
         <Heading style={styles.center}>You’re in!</Heading>
-        <Body style={styles.center}>Your {accountType} account is ready. Welcome to CreatorHub{email ? `, ${email}` : ''}.</Body>
+        <Body style={styles.center}>
+          Your {accountType} account is ready. Welcome to CreatorHub{email ? `, ${email}` : ''}.
+        </Body>
       </View>
-      <Card><Body style={styles.notice}>Email verification is not enabled by the current service, so your account is not verified by email.</Body></Card>
+      <Card>
+        <Body style={styles.notice}>
+          Email verification is not enabled by the current service, so your account is not verified
+          by email.
+        </Body>
+      </Card>
       <Button label="Continue to CreatorHub" onPress={() => router.replace('/(tabs)')} />
-      {email ? <Button label="Email verification details" variant="text" onPress={() => router.push(`/verify-email?email=${encodeURIComponent(email)}`)} /> : null}
+      {email ? (
+        <Button
+          label="Email verification details"
+          variant="text"
+          onPress={() => router.push(`/verify-email?email=${encodeURIComponent(email)}`)}
+        />
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 },
-  check: { width: 76, height: 76, borderRadius: 38, backgroundColor: '#E6F5EF', alignItems: 'center', justifyContent: 'center' },
+  check: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: '#E6F5EF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   checkText: { color: colors.success, fontSize: 38, fontWeight: '700' },
   center: { textAlign: 'center' },
   notice: { color: colors.warning },

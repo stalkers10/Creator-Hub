@@ -6,7 +6,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from './app';
 import { db } from './db';
-import { creatorProfiles, payments, posts, subscriptionPlans, subscriptions, users } from './db/schema';
+import {
+  creatorProfiles,
+  payments,
+  posts,
+  subscriptionPlans,
+  subscriptions,
+  users,
+} from './db/schema';
 import { signToken } from './lib/jwt';
 
 const describeWithDatabase = process.env.RUN_PROFILE_DB_TESTS === 'true' ? describe : describe.skip;
@@ -16,15 +23,31 @@ describe('FR35–FR43 auth & validation checks', () => {
   it('requires authentication on social routes and admin role on admin routes', async () => {
     const id = randomUUID();
     expect((await request(app).post(`/posts/${id}/like`)).status).toBe(401);
-    expect((await request(app).post(`/posts/${id}/comments`).send({ text: 'hi' })).status).toBe(401);
+    expect((await request(app).post(`/posts/${id}/comments`).send({ text: 'hi' })).status).toBe(
+      401,
+    );
     expect((await request(app).post(`/posts/${id}/save`)).status).toBe(401);
-    expect((await request(app).post(`/posts/${id}/report`).send({ reason: 'spam' })).status).toBe(401);
+    expect((await request(app).post(`/posts/${id}/report`).send({ reason: 'spam' })).status).toBe(
+      401,
+    );
     expect((await request(app).get('/posts/saved')).status).toBe(401);
 
     const subscriberToken = signToken({ id: randomUUID(), role: 'subscriber' });
-    expect((await request(app).get('/admin/reports').set('Authorization', `Bearer ${subscriberToken}`)).status).toBe(403);
-    expect((await request(app).get('/admin/users').set('Authorization', `Bearer ${subscriberToken}`)).status).toBe(403);
-    expect((await request(app).get('/admin/transactions').set('Authorization', `Bearer ${subscriberToken}`)).status).toBe(403);
+    expect(
+      (await request(app).get('/admin/reports').set('Authorization', `Bearer ${subscriberToken}`))
+        .status,
+    ).toBe(403);
+    expect(
+      (await request(app).get('/admin/users').set('Authorization', `Bearer ${subscriberToken}`))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await request(app)
+          .get('/admin/transactions')
+          .set('Authorization', `Bearer ${subscriberToken}`)
+      ).status,
+    ).toBe(403);
   });
 });
 
@@ -45,60 +68,97 @@ describeWithDatabase('FR35–FR43 social, reporting, notifications, and admin in
   beforeAll(async () => {
     const passwordHash = await bcrypt.hash('Social-admin-test-2026', 4);
     await db.insert(users).values([
-      { id: creatorUserId, name: 'Social Creator', email: `soc-creator-${creatorUserId}@example.com`, role: 'creator', passwordHash },
-      { id: subscriberId, name: 'Social Member', email: `soc-member-${subscriberId}@example.com`, role: 'subscriber', passwordHash },
-      { id: otherSubscriberId, name: 'Other Member', email: `soc-other-${otherSubscriberId}@example.com`, role: 'subscriber', passwordHash },
-      { id: adminId, name: 'Platform Admin', email: `soc-admin-${adminId}@example.com`, role: 'admin', isAdmin: true, passwordHash },
+      {
+        id: creatorUserId,
+        name: 'Social Creator',
+        email: `soc-creator-${creatorUserId}@example.com`,
+        role: 'creator',
+        passwordHash,
+      },
+      {
+        id: subscriberId,
+        name: 'Social Member',
+        email: `soc-member-${subscriberId}@example.com`,
+        role: 'subscriber',
+        passwordHash,
+      },
+      {
+        id: otherSubscriberId,
+        name: 'Other Member',
+        email: `soc-other-${otherSubscriberId}@example.com`,
+        role: 'subscriber',
+        passwordHash,
+      },
+      {
+        id: adminId,
+        name: 'Platform Admin',
+        email: `soc-admin-${adminId}@example.com`,
+        role: 'admin',
+        isAdmin: true,
+        passwordHash,
+      },
     ]);
 
-    const [profile] = await db.insert(creatorProfiles).values({
-      userId: creatorUserId,
-      displayName: 'Social Creator',
-      approvalStatus: 'approved',
-    }).returning({ id: creatorProfiles.id });
+    const [profile] = await db
+      .insert(creatorProfiles)
+      .values({
+        userId: creatorUserId,
+        displayName: 'Social Creator',
+        approvalStatus: 'approved',
+      })
+      .returning({ id: creatorProfiles.id });
     creatorProfileId = profile!.id;
 
-    const insertedPosts = await db.insert(posts).values([
-      {
-        creatorId: creatorProfileId,
-        type: 'text',
-        caption: 'Free social post',
-        textContent: 'Hello everyone',
-        isPremium: false,
-        moderationStatus: 'visible',
-      },
-      {
-        creatorId: creatorProfileId,
-        type: 'text',
-        caption: 'Members social post',
-        textContent: 'Members only thoughts',
-        isPremium: true,
-        moderationStatus: 'visible',
-      },
-    ]).returning({ id: posts.id });
+    const insertedPosts = await db
+      .insert(posts)
+      .values([
+        {
+          creatorId: creatorProfileId,
+          type: 'text',
+          caption: 'Free social post',
+          textContent: 'Hello everyone',
+          isPremium: false,
+          moderationStatus: 'visible',
+        },
+        {
+          creatorId: creatorProfileId,
+          type: 'text',
+          caption: 'Members social post',
+          textContent: 'Members only thoughts',
+          isPremium: true,
+          moderationStatus: 'visible',
+        },
+      ])
+      .returning({ id: posts.id });
     freePostId = insertedPosts[0]!.id;
     premiumPostId = insertedPosts[1]!.id;
 
-    const [plan] = await db.insert(subscriptionPlans).values({
-      creatorId: creatorProfileId,
-      name: 'Social Tier',
-      price: 1500,
-      priceXaf: 1500,
-      currency: 'XAF',
-      billingInterval: 'monthly',
-      durationDays: 30,
-      benefits: ['Comments'],
-      isActive: true,
-    }).returning({ id: subscriptionPlans.id });
+    const [plan] = await db
+      .insert(subscriptionPlans)
+      .values({
+        creatorId: creatorProfileId,
+        name: 'Social Tier',
+        price: 1500,
+        priceXaf: 1500,
+        currency: 'XAF',
+        billingInterval: 'monthly',
+        durationDays: 30,
+        benefits: ['Comments'],
+        isActive: true,
+      })
+      .returning({ id: subscriptionPlans.id });
 
-    const [sub] = await db.insert(subscriptions).values({
-      userId: otherSubscriberId,
-      planId: plan!.id,
-      creatorId: creatorProfileId,
-      status: 'active',
-      startDate: new Date(Date.now() - 60_000),
-      endDate: new Date(Date.now() + 86_400_000),
-    }).returning({ id: subscriptions.id });
+    const [sub] = await db
+      .insert(subscriptions)
+      .values({
+        userId: otherSubscriberId,
+        planId: plan!.id,
+        creatorId: creatorProfileId,
+        status: 'active',
+        startDate: new Date(Date.now() - 60_000),
+        endDate: new Date(Date.now() + 86_400_000),
+      })
+      .returning({ id: subscriptions.id });
 
     await db.insert(payments).values({
       subscriptionId: sub!.id,
@@ -147,7 +207,10 @@ describeWithDatabase('FR35–FR43 social, reporting, notifications, and admin in
       .set('Authorization', `Bearer ${subscriberToken}`)
       .send({ text: 'Great post!' });
     expect(commentRes.status).toBe(201);
-    expect(commentRes.body.comment).toMatchObject({ userName: 'Social Member', message: 'Great post!' });
+    expect(commentRes.body.comment).toMatchObject({
+      userName: 'Social Member',
+      message: 'Great post!',
+    });
     const commentId = commentRes.body.comment.id as string;
 
     const deniedPremiumComment = await request(app)
@@ -191,7 +254,9 @@ describeWithDatabase('FR35–FR43 social, reporting, notifications, and admin in
       .set('Authorization', `Bearer ${creatorToken}`);
     expect(creatorNotifs.status).toBe(200);
     const notifTypes = creatorNotifs.body.notifications.map((n: { type: string }) => n.type);
-    expect(notifTypes).toEqual(expect.arrayContaining(['new_follower', 'post_liked', 'post_commented']));
+    expect(notifTypes).toEqual(
+      expect.arrayContaining(['new_follower', 'post_liked', 'post_commented']),
+    );
 
     // FR40: report comment & prevent duplicate open report on same post.
     const commentReport = await request(app)
@@ -256,7 +321,10 @@ describeWithDatabase('FR35–FR43 social, reporting, notifications, and admin in
 
     const loginWhileSuspended = await request(app)
       .post('/auth/login')
-      .send({ email: `soc-member-${subscriberId}@example.com`, password: 'Social-admin-test-2026' });
+      .send({
+        email: `soc-member-${subscriberId}@example.com`,
+        password: 'Social-admin-test-2026',
+      });
     expect(loginWhileSuspended.status).toBe(403);
 
     // FR43: admin dashboard and transactions list.
@@ -272,6 +340,11 @@ describeWithDatabase('FR35–FR43 social, reporting, notifications, and admin in
       .get('/admin/transactions?status=success')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(txRes.status).toBe(200);
-    expect(txRes.body.transactions.some((tx: { amount: number; planName: string }) => tx.amount === 1500 && tx.planName === 'Social Tier')).toBe(true);
+    expect(
+      txRes.body.transactions.some(
+        (tx: { amount: number; planName: string }) =>
+          tx.amount === 1500 && tx.planName === 'Social Tier',
+      ),
+    ).toBe(true);
   });
 });
