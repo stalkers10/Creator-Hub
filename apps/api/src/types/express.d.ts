@@ -1,6 +1,6 @@
 export interface AuthUser {
   id: string;
-  isAdmin: boolean;
+  role: 'subscriber' | 'creator' | 'admin';
 }
 
 declare global {

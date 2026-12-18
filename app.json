@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "99027187-1a26-49be-b65c-756bf83f4783"
+      }
+    },
+    "android": {
+      "package": "com.salomonbarka.contentplatform"
+    }
+  }
+}

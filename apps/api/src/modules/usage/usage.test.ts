@@ -52,7 +52,7 @@ vi.mock('../../modules/usage/usage.service', async (importOriginal) => {
 
 const app = createApp();
 const VALID_UUID = '550e8400-e29b-41d4-a716-446655440000';
-const userToken = signToken({ id: 'user-1', isAdmin: false });
+const userToken = signToken({ id: 'user-1', role: 'subscriber', isAdmin: false });
 
 // ---------------------------------------------------------------------------
 // FR16 — Device registration
@@ -156,13 +156,17 @@ describe('GET /feed — quota guard (FR17 / FR21)', () => {
     });
 
     // Feed: no posts (empty page)
+    const emptyOrder = { orderBy: () => ({ limit: () => Promise.resolve([]) }) };
+    const feedFrom = {
+      where: () => ({ limit: () => Promise.resolve([]) }),
+      innerJoin: () => feedJoin,
+    };
+    const feedJoin: { innerJoin: () => typeof feedJoin; where: () => typeof emptyOrder } = {
+      innerJoin: () => feedJoin,
+      where: () => emptyOrder,
+    };
     (db.select as ReturnType<typeof vi.fn>).mockReturnValue({
-      from: () => ({
-        where: () => ({ limit: () => Promise.resolve([]) }),
-        innerJoin: () => ({
-          where: () => ({ orderBy: () => ({ limit: () => Promise.resolve([]) }) }),
-        }),
-      }),
+      from: () => feedFrom,
     });
 
     const res = await request(app).get('/feed').set('x-device-id', VALID_UUID);
@@ -207,10 +211,14 @@ describe('GET /feed — quota guard (FR17 / FR21)', () => {
       orderBy: () => ({ limit: () => emptyPromise }),
       then: (fn: (v: unknown[]) => unknown, r?: unknown) => emptyPromise.then(fn, r as never),
     };
+    const joinChain: { innerJoin: () => typeof joinChain; where: () => typeof terminal } = {
+      innerJoin: () => joinChain,
+      where: () => terminal,
+    };
     (db.select as ReturnType<typeof vi.fn>).mockReturnValue({
       from: () => ({
         where: () => terminal,
-        innerJoin: () => ({ where: () => terminal }),
+        innerJoin: () => joinChain,
       }),
     });
 

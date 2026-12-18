@@ -207,10 +207,9 @@ async function upsertUsage(params: {
       lastHeartbeatAt: now,
     })
     .onConflictDoUpdate({
-      target: deviceId ? dailyUsage.deviceId : dailyUsage.userId,
-      targetWhere: deviceId
-        ? eq(dailyUsage.usageDate, usageDate)
-        : eq(dailyUsage.usageDate, usageDate),
+      target: deviceId
+        ? [dailyUsage.deviceId, dailyUsage.usageDate]
+        : [dailyUsage.userId, dailyUsage.usageDate],
       set: {
         secondsUsed: sql`${dailyUsage.secondsUsed} + ${addSeconds}`,
         lastHeartbeatAt: now,

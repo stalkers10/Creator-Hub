@@ -2,6 +2,8 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
 import { createApp } from './app';
+import { signToken } from './lib/jwt';
+import { getDatabaseErrorCode } from './middleware/error-handler';
 
 const app = createApp();
 
@@ -18,14 +20,35 @@ describe('API base', () => {
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
 
-  it('answers 501 for endpoints that are not built yet', async () => {
-    // /admin/dashboard is still a todo stub.
-    const res = await request(app).get('/admin/dashboard');
-    expect(res.status).toBe(401); // requireAuth fires first → 401, confirming the route exists
+  it('validates feed pagination before querying posts', async () => {
+    const res = await request(app).get('/feed?limit=not-a-number');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   it('rejects invalid registration data before touching the database', async () => {
     const res = await request(app).post('/auth/register').send({ email: 'nope', password: '1' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('rejects public Admin registration', async () => {
+    const res = await request(app).post('/auth/register').send({
+      name: 'Admin',
+      email: 'admin@example.com',
+      password: 'long-password',
+      role: 'admin',
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('requires an explicit Subscriber or Creator role at registration', async () => {
+    const res = await request(app).post('/auth/register').send({
+      name: 'User',
+      email: 'user@example.com',
+      password: 'long-password',
+    });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
@@ -35,8 +58,56 @@ describe('API base', () => {
     expect(res.status).toBe(401);
   });
 
+  it('protects profile updates and rejects role changes before database access', async () => {
+    const token = signToken({ id: 'subscriber-id', role: 'subscriber' });
+    const anonymous = await request(app).patch('/users/me').send({ name: 'Changed' });
+    expect(anonymous.status).toBe(401);
+    const roleChange = await request(app)
+      .patch('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ role: 'admin' });
+    expect(roleChange.status).toBe(400);
+    expect(roleChange.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('validates public profile identifiers', async () => {
+    const res = await request(app).get('/users/not-a-uuid');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('keeps admin routes away from non-admins', async () => {
-    const res = await request(app).get('/admin/dashboard');
-    expect(res.status).toBe(401);
+    const unauthenticated = await request(app).get('/admin/dashboard');
+    expect(unauthenticated.status).toBe(401);
+
+    const token = signToken({ id: 'subscriber-id', role: 'subscriber' });
+    const authenticated = await request(app)
+      .get('/admin/dashboard')
+      .set('Authorization', `Bearer ${token}`);
+    expect(authenticated.status).toBe(403);
+  });
+});
+
+describe('database error classification', () => {
+  it('recognizes PostgreSQL errors wrapped by Drizzle', () => {
+    const driverError = Object.assign(new Error('password authentication failed'), {
+      code: '28P01',
+    });
+    const drizzleError = Object.assign(new Error('Failed query: select ... params: private-data'), {
+      cause: driverError,
+    });
+    expect(getDatabaseErrorCode(drizzleError)).toBe('28P01');
+  });
+
+  it('recognizes database connection failures', () => {
+    expect(
+      getDatabaseErrorCode(
+        Object.assign(new Error('connection refused'), { code: 'ECONNREFUSED' }),
+      ),
+    ).toBe('ECONNREFUSED');
+  });
+
+  it('does not classify unrelated errors as database failures', () => {
+    expect(getDatabaseErrorCode(new Error('unexpected failure'))).toBeUndefined();
   });
 });

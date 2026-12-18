@@ -13,7 +13,7 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
   const token = readBearerToken(req.header('authorization'));
   const payload = token ? verifyToken(token) : null;
   if (!payload) return next(unauthorized());
-  req.user = { id: payload.sub, isAdmin: payload.isAdmin };
+  req.user = { id: payload.sub, role: payload.role };
   next();
 };
 
@@ -21,12 +21,19 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
 export const optionalAuth: RequestHandler = (req, _res, next) => {
   const token = readBearerToken(req.header('authorization'));
   const payload = token ? verifyToken(token) : null;
-  if (payload) req.user = { id: payload.sub, isAdmin: payload.isAdmin };
+  if (payload) req.user = { id: payload.sub, role: payload.role };
   next();
 };
 
 /** Use after requireAuth. */
 export const requireAdmin: RequestHandler = (req, _res, next) => {
-  if (!req.user?.isAdmin) return next(forbidden('Administrator access required'));
+  if (req.user?.role !== 'admin') return next(forbidden('Administrator access required'));
   next();
 };
+
+export function requireRole(role: 'subscriber' | 'creator' | 'admin'): RequestHandler {
+  return (req, _res, next) => {
+    if (req.user?.role !== role) return next(forbidden(`${role} access required`));
+    next();
+  };
+}

@@ -1,6 +1,10 @@
 import { Router } from 'express';
 
 import { validate } from '../../middleware/validate';
+import {
+  passwordResetAttemptRateLimit,
+  passwordResetRateLimit,
+} from '../../middleware/password-reset-rate-limit';
 import * as controller from './auth.controller';
 import {
   forgotPasswordSchema,
@@ -16,11 +20,13 @@ authRoutes.post('/login', validate({ body: loginSchema }), controller.login);
 authRoutes.post('/logout', controller.logout);
 authRoutes.post(
   '/forgot-password',
+  passwordResetRateLimit,
   validate({ body: forgotPasswordSchema }),
   controller.forgotPassword,
-); // FR4
+);
 authRoutes.post(
   '/reset-password',
+  passwordResetAttemptRateLimit,
   validate({ body: resetPasswordSchema }),
   controller.resetPassword,
-); // FR4
+);

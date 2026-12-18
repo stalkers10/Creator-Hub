@@ -14,6 +14,7 @@
     "postinstall": "npm run build -w @content-platform/shared",
     "dev:api": "npm run dev -w @content-platform/api",
     "dev:mobile": "npm run start -w @content-platform/mobile",
+    "dev:mobile:android": "npm run android -w @content-platform/mobile",
     "dev:shared": "npm run dev -w @content-platform/shared",
     "build": "npm run build -w @content-platform/shared && npm run build -w @content-platform/api",
     "typecheck": "npm run typecheck --workspaces --if-present",

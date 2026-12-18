@@ -1,41 +1,53 @@
 import type { RequestHandler } from 'express';
 
 import { unauthorized } from '../../lib/errors';
-import { getPublicUserById, setCreatorMode, updateProfile } from './users.service';
-
-// ---------------------------------------------------------------------------
-// FR1/FR2 — GET /users/me
-// ---------------------------------------------------------------------------
+import {
+  changeCurrentUserPassword,
+  getCurrentUserProfile,
+  getPublicProfile,
+  setCreatorMode,
+  updateCurrentUserPreferences,
+  updateCurrentUserProfile,
+} from './users.service';
+import {
+  changePasswordSchema,
+  creatorModeSchema,
+  updatePreferencesSchema,
+  updateProfileSchema,
+  userIdParamsSchema,
+} from './users.schemas';
 
 export const getMe: RequestHandler = async (req, res) => {
   if (!req.user) throw unauthorized();
-  res.json({ user: await getPublicUserById(req.user.id) });
+  res.json({ user: await getCurrentUserProfile(req.user.id) });
 };
 
-// ---------------------------------------------------------------------------
-// FR3 — PUT /users/me
-// ---------------------------------------------------------------------------
-
-/**
- * FR3: update the authenticated user's own profile (name and/or email).
- * req.body is already validated and coerced by the validate middleware.
- */
-export const updateMe: RequestHandler = async (req, res) => {
-  if (!req.user) throw unauthorized();
-  const user = await updateProfile(req.user.id, req.body);
-  res.json({ user });
+export const getPublicUserProfile: RequestHandler = async (req, res) => {
+  const { id } = userIdParamsSchema.parse(req.params);
+  res.json({ user: await getPublicProfile(id) });
 };
 
-// ---------------------------------------------------------------------------
-// FR5 — PATCH /users/me/creator-mode
-// ---------------------------------------------------------------------------
-
-/**
- * FR5: toggle creator mode on or off.
- * req.body is already validated by the validate middleware.
- */
-export const toggleCreatorMode: RequestHandler = async (req, res) => {
+export const patchMe: RequestHandler = async (req, res) => {
   if (!req.user) throw unauthorized();
-  const user = await setCreatorMode(req.user.id, req.body);
-  res.json({ user });
+  const input = updateProfileSchema.parse(req.body);
+  res.json({ user: await updateCurrentUserProfile(req.user.id, input) });
+};
+
+export const patchMyPreferences: RequestHandler = async (req, res) => {
+  if (!req.user) throw unauthorized();
+  const input = updatePreferencesSchema.parse(req.body);
+  res.json({ preferences: await updateCurrentUserPreferences(req.user.id, input) });
+};
+
+export const patchMyPassword: RequestHandler = async (req, res) => {
+  if (!req.user) throw unauthorized();
+  const input = changePasswordSchema.parse(req.body);
+  await changeCurrentUserPassword(req.user.id, input);
+  res.status(204).end();
+};
+
+export const patchCreatorMode: RequestHandler = async (req, res) => {
+  if (!req.user) throw unauthorized();
+  const input = creatorModeSchema.parse(req.body);
+  res.json(await setCreatorMode(req.user.id, input));
 };

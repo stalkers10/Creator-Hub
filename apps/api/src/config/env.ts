@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+const optionalEnvString = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().min(1).optional(),
+);
+const optionalEnvEmail = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().email().optional(),
+);
+
 // Load apps/api/.env when it exists (production uses real environment variables).
 try {
   process.loadEnvFile();
@@ -15,12 +24,17 @@ const schema = z.object({
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   CORS_ORIGIN: z.string().default('*'),
+  BREVO_API_KEY: optionalEnvString,
+  BREVO_SENDER_EMAIL: optionalEnvEmail,
+  BREVO_SENDER_NAME: optionalEnvString,
+  PASSWORD_RESET_URL: z.string().default('contentplatform://reset-password'),
 
   // Free daily viewing time (spec FR14-FR20). Values are configuration, not code (NFR12).
   DAILY_FREE_SECONDS: z.coerce.number().int().nonnegative().default(900),
   QUOTA_WARNING_SECONDS: z.coerce.number().int().nonnegative().default(60),
   QUOTA_RESET_UTC_OFFSET_MINUTES: z.coerce.number().int().default(60),
   USAGE_HEARTBEAT_MAX_GAP_SECONDS: z.coerce.number().int().positive().default(30),
+  SUBSCRIPTION_REMINDER_DAYS: z.coerce.number().int().min(1).max(30).default(3),
 
   // Email — FR4 password reset. All optional; if absent, links are logged to the console (dev only).
   SMTP_HOST: z.string().optional(),
