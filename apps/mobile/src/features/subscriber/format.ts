@@ -12,9 +12,11 @@ export function formatXaf(amount: number): string {
 }
 
 /** Plan prices use whole XAF units and integer USD cents. */
-export function formatPlanPrice(amount: number, currency: 'XAF' | 'USD' = 'XAF'): string {
-  if (currency === 'XAF') return formatXaf(amount);
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(amount / 100);
+export function formatPlanPrice(amount: number, currency = 'XAF'): string {
+  if (currency.toUpperCase() === 'USD') {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(amount / 100);
+  }
+  return formatXaf(amount);
 }
 
 export function formatDuration(days: number): string {

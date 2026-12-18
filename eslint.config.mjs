@@ -12,12 +12,18 @@ export default defineConfig([
     'apps/mobile/**',
     'apps/api/drizzle/**',
     'docs/**',
+    '*.mongodb.js',
   ]),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
     files: ['**/*.ts'],
-    languageOptions: { globals: globals.node },
+    languageOptions: {
+      globals: globals.node,
+      parserOptions: {
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
     rules: {
       '@typescript-eslint/no-unused-vars': [
         'error',

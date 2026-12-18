@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError, apiFetch } from '@/api/client';
-import type { CreatorPlan, Membership, MembershipsResponse } from '@/features/subscriber/types';
+import { usageKeys } from '@/features/usage/usage.service';
+import type { CreatorPlan, Membership, MembershipsResponse, PaymentRecord } from '@/features/subscriber/types';
 
 export type PlanDraft = {
   name: string;
@@ -20,6 +21,7 @@ export const subscriptionKeys = {
   plans: ['subscriber', 'plans'] as const,
   creatorPlans: (creatorId: string) => ['subscriber', 'plans', creatorId] as const,
   managedPlans: ['creator', 'plans'] as const,
+  payments: ['subscriber', 'payments'] as const,
 };
 
 export async function getMemberships(): Promise<MembershipsResponse> {
@@ -53,17 +55,19 @@ export async function deletePlan(planId: string): Promise<void> {
   await apiFetch<void>(`/creator/plans/${encodeURIComponent(planId)}`, { method: 'DELETE' });
 }
 
-export async function beginCheckout(input: { planId: string; operator: 'mtn' | 'orange'; phoneNumber: string }): Promise<{ subscription: Membership; paymentPending: boolean }> {
+export async function beginCheckout(input: { planId: string; operator: 'mtn' | 'orange'; phoneNumber: string }): Promise<{ subscription: Membership; paymentId: string | null; paymentPending: boolean }> {
   const { subscription } = await apiFetch<{ subscription: Membership & { paymentRequired: boolean; message: string } }>('/subscriptions', {
     method: 'POST', body: { planId: input.planId },
   });
   try {
-    await apiFetch('/payments', { method: 'POST', body: {
+    const { payment } = await apiFetch<{ payment: { id: string } }>('/payments', { method: 'POST', body: {
       subscriptionId: subscription.id, idempotencyKey: subscription.id, operator: input.operator, phoneNumber: input.phoneNumber,
     } });
-    return { subscription, paymentPending: false };
+    return { subscription, paymentId: payment.id, paymentPending: false };
   } catch (error) {
-    if (error instanceof ApiError && error.code === 'PAYMENT_PROVIDER_UNAVAILABLE') return { subscription, paymentPending: true };
+    if (error instanceof ApiError && error.code === 'PAYMENT_PROVIDER_UNAVAILABLE') {
+      return { subscription, paymentId: null, paymentPending: true };
+    }
     throw error;
   }
 }
@@ -72,15 +76,26 @@ export async function cancelMembership(id: string): Promise<Membership> {
   return (await apiFetch<{ subscription: Membership }>(`/subscriptions/${encodeURIComponent(id)}/cancel`, { method: 'PATCH', body: {} })).subscription;
 }
 
-export async function beginRenewal(input: { subscriptionId: string; operator: 'mtn' | 'orange'; phoneNumber: string; idempotencyKey: string }): Promise<void> {
-  await apiFetch(`/subscriptions/${encodeURIComponent(input.subscriptionId)}/renew`, { method: 'POST', body: {
+export async function beginRenewal(input: { subscriptionId: string; operator: 'mtn' | 'orange'; phoneNumber: string; idempotencyKey: string }): Promise<{ paymentId: string }> {
+  const { payment } = await apiFetch<{ payment: { id: string } }>(`/subscriptions/${encodeURIComponent(input.subscriptionId)}/renew`, { method: 'POST', body: {
     operator: input.operator, phoneNumber: input.phoneNumber.trim(), idempotencyKey: input.idempotencyKey,
   } });
+  return { paymentId: payment.id };
+}
+
+export async function verifyPaymentStatus(paymentId: string): Promise<Membership> {
+  return (await apiFetch<{ subscription: Membership }>(`/payments/${encodeURIComponent(paymentId)}/verify`, { method: 'POST' })).subscription;
+}
+
+export async function getPaymentHistory(): Promise<PaymentRecord[]> {
+  return (await apiFetch<{ payments: PaymentRecord[] }>('/payments/me')).payments;
 }
 
 function invalidateMembershipQueries(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: subscriptionKeys.memberships });
   void queryClient.invalidateQueries({ queryKey: subscriptionKeys.plans });
+  void queryClient.invalidateQueries({ queryKey: subscriptionKeys.payments });
+  void queryClient.invalidateQueries({ queryKey: usageKeys.quota });
 }
 
 export function useMemberships() {
@@ -123,4 +138,13 @@ export function useCancelMembership() {
 export function useRenewMembership() {
   const client = useQueryClient();
   return useMutation({ mutationFn: beginRenewal, onSuccess: () => invalidateMembershipQueries(client) });
+}
+
+export function useVerifyPayment() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: verifyPaymentStatus, onSuccess: () => invalidateMembershipQueries(client) });
+}
+
+export function usePaymentHistory() {
+  return useQuery({ queryKey: subscriptionKeys.payments, queryFn: getPaymentHistory, retry: false });
 }

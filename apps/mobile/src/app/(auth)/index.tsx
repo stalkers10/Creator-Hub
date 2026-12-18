@@ -4,10 +4,15 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { Body, Heading } from '@/components/ui/typography';
+import { setVisitorMode } from '@/features/auth/visitor-mode';
 import { colors } from '@/theme/colors';
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  function browseAsVisitor() {
+    setVisitorMode(true);
+    router.replace('/(tabs)');
+  }
   return (
     <Screen>
       <View style={styles.hero}>
@@ -20,6 +25,7 @@ export default function WelcomeScreen() {
       <View style={styles.actions}>
         <Button label="Create an account" onPress={() => router.push('/(auth)/account-type')} />
         <Link href="/(auth)/login" asChild><Button label="I already have an account" variant="secondary" /></Link>
+        <Button label="Browse as visitor" variant="text" onPress={browseAsVisitor} />
       </View>
       <Text style={styles.footnote}>A home for the things you make and the people who love them.</Text>
     </Screen>

@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express';
 
 import { unauthorized } from '../../lib/errors';
-import { changeCurrentUserPassword, getCurrentUserProfile, getPublicProfile, updateCurrentUserPreferences, updateCurrentUserProfile } from './users.service';
-import { changePasswordSchema, updatePreferencesSchema, updateProfileSchema, userIdParamsSchema } from './users.schemas';
+import { changeCurrentUserPassword, getCurrentUserProfile, getPublicProfile, setCreatorMode, updateCurrentUserPreferences, updateCurrentUserProfile } from './users.service';
+import { changePasswordSchema, creatorModeSchema, updatePreferencesSchema, updateProfileSchema, userIdParamsSchema } from './users.schemas';
 
 export const getMe: RequestHandler = async (req, res) => {
   if (!req.user) throw unauthorized();
@@ -31,4 +31,10 @@ export const patchMyPassword: RequestHandler = async (req, res) => {
   const input = changePasswordSchema.parse(req.body);
   await changeCurrentUserPassword(req.user.id, input);
   res.status(204).end();
+};
+
+export const patchCreatorMode: RequestHandler = async (req, res) => {
+  if (!req.user) throw unauthorized();
+  const input = creatorModeSchema.parse(req.body);
+  res.json(await setCreatorMode(req.user.id, input));
 };

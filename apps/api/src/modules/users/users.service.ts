@@ -5,9 +5,10 @@ import { env } from '../../config/env';
 import { db } from '../../db';
 import { creatorProfiles, userPreferences, users, type User } from '../../db/schema';
 import { follows, posts, subscriptions } from '../../db/schema';
-import { AppError, badRequest, notFound } from '../../lib/errors';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../../lib/errors';
+import { signToken } from '../../lib/jwt';
 import { hashPassword, verifyPassword } from '../../lib/password';
-import type { ChangePasswordInput, UpdatePreferencesInput, UpdateProfileInput } from './users.schemas';
+import type { ChangePasswordInput, CreatorModeInput, UpdatePreferencesInput, UpdateProfileInput } from './users.schemas';
 
 const DEFAULT_PREFERENCES: UserPreferences = { pushNotifications: true, emailUpdates: false };
 
@@ -181,4 +182,51 @@ export async function changeCurrentUserPassword(id: string, input: ChangePasswor
     throw new AppError(400, 'CURRENT_PASSWORD_INVALID', 'Current password is incorrect');
   }
   await db.update(users).set({ passwordHash: await hashPassword(input.newPassword) }).where(eq(users.id, id));
+}
+
+/** FR5: switch creator mode on or off for a registered user (admins cannot switch). */
+export async function setCreatorMode(
+  userId: string,
+  input: CreatorModeInput,
+): Promise<{ user: PublicUser; token: string }> {
+  const updatedUser = await db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(users).where(eq(users.id, userId)).for('update').limit(1);
+    if (!existing) throw notFound('User not found');
+    if (existing.role === 'admin' || existing.isAdmin) {
+      throw forbidden('Administrator accounts cannot switch creator mode');
+    }
+
+    if (input.enable) {
+      if (existing.role === 'creator') throw conflict('Creator mode is already enabled');
+      const [user] = await tx.update(users).set({ role: 'creator' }).where(eq(users.id, userId)).returning();
+      if (!user) throw notFound('User not found');
+
+      const [profile] = await tx.select({ id: creatorProfiles.id }).from(creatorProfiles)
+        .where(eq(creatorProfiles.userId, userId)).limit(1);
+      if (profile) {
+        if (input.displayName) {
+          await tx.update(creatorProfiles).set({ displayName: input.displayName })
+            .where(eq(creatorProfiles.userId, userId));
+        }
+      } else {
+        await tx.insert(creatorProfiles).values({
+          userId,
+          displayName: input.displayName ?? user.name,
+          bio: user.bio,
+          profilePicture: user.profilePicture,
+        });
+      }
+      return user;
+    }
+
+    if (existing.role !== 'creator') throw conflict('Creator mode is not enabled on this account');
+    const [user] = await tx.update(users).set({ role: 'subscriber' }).where(eq(users.id, userId)).returning();
+    if (!user) throw notFound('User not found');
+    return user;
+  });
+
+  return {
+    user: toPublicUser(updatedUser, updatedUser.role === 'creator'),
+    token: signToken(updatedUser),
+  };
 }

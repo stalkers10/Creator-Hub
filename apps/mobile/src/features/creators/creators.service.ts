@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ApiError, apiFetch } from '@/api/client';
 import { getMockCreator, mockCreatorProfiles } from '@/features/subscriber/demo-data';
 import { subscriberDemoMode } from '@/features/subscriber/demo-mode';
-import type { CreatorProfileResponse, CreatorSummary } from '@/features/subscriber/types';
+import type { CreatorDashboard, CreatorProfileResponse, CreatorSummary } from '@/features/subscriber/types';
 import type { UpdateCreatorProfileRequest } from '@content-platform/shared';
 import { assertSafeSubscriberPosts } from '@/features/subscriber/safe-content';
 
@@ -13,6 +13,7 @@ export const creatorKeys = {
   discovery: (search: string, category: string | null) => ['subscriber', 'creators', 'discovery', search, category] as const,
   categories: ['subscriber', 'creators', 'categories'] as const,
   detail: (id: string) => ['subscriber', 'creators', id] as const,
+  dashboard: ['creator', 'dashboard'] as const,
 };
 
 export async function searchCreators(term: string): Promise<CreatorSummary[]> {
@@ -96,6 +97,18 @@ export function useCreatorProfile(id: string) {
     queryKey: creatorKeys.detail(id),
     queryFn: () => id ? getCreatorProfile(id) : Promise.reject(new ApiError(400, 'BAD_REQUEST', 'Creator ID is required.')),
     enabled: Boolean(id),
+    retry: false,
+  });
+}
+
+export async function getCreatorDashboard(): Promise<CreatorDashboard> {
+  return (await apiFetch<{ dashboard: CreatorDashboard }>('/creators/me/dashboard')).dashboard;
+}
+
+export function useCreatorDashboard() {
+  return useQuery({
+    queryKey: creatorKeys.dashboard,
+    queryFn: getCreatorDashboard,
     retry: false,
   });
 }

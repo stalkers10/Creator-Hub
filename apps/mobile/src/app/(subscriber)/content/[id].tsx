@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { Avatar } from '@/components/subscriber/avatar';
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { Body, Heading } from '@/components/ui/typography';
-import { addComment } from '@/features/social/social.service';
+import { addComment, reportTarget } from '@/features/social/social.service';
 import { relativeTime } from '@/features/subscriber/format';
 import type { CommentSummary } from '@/features/subscriber/types';
 import { usePostDetail } from '@/features/feed/content.service';
@@ -55,7 +55,27 @@ export default function ContentDetailScreen() {
       <Heading style={styles.commentsTitle}>Comments</Heading>
       <View style={styles.commentForm}><TextField label="Add a comment" placeholder="Share a kind thought…" value={comment} onChangeText={setComment} multiline style={styles.commentInput} /><Button label="Post" loading={sending} onPress={sendComment} /></View>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      {visibleComments.length ? visibleComments.map((item) => <View key={item.id} style={styles.comment}><View style={styles.commentHead}><Text style={styles.userName}>{item.userName}</Text><Text style={styles.date}>{relativeTime(item.createdAt)}</Text></View><Text style={styles.message}>{item.message}</Text></View>) : <EmptyState title="Start the conversation" message="Be the first to leave a comment." />}
+      {visibleComments.length ? visibleComments.map((item) => (
+        <View key={item.id} style={styles.comment}>
+          <View style={styles.commentHead}>
+            <Text style={styles.userName}>{item.userName}</Text>
+            <View style={styles.commentMeta}>
+              <Text style={styles.date}>{relativeTime(item.createdAt)}</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void reportTarget({ targetType: 'comment', targetId: item.id, reason: 'Inappropriate comment' })
+                    .then(() => Alert.alert('Reported', 'This comment has been reported for moderation.'))
+                    .catch((cause) => Alert.alert('Report failed', cause instanceof Error ? cause.message : 'Could not report comment.'));
+                }}
+              >
+                <Text style={styles.reportLink}>Report</Text>
+              </Pressable>
+            </View>
+          </View>
+          <Text style={styles.message}>{item.message}</Text>
+        </View>
+      )) : <EmptyState title="Start the conversation" message="Be the first to leave a comment." />}
     </Screen>
   );
 }
@@ -72,7 +92,9 @@ const styles = StyleSheet.create({
   commentForm: { gap: 10 },
   commentInput: { minHeight: 88, textAlignVertical: 'top', paddingTop: 14 },
   comment: { gap: 7, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
-  commentHead: { flexDirection: 'row', justifyContent: 'space-between' },
+  commentHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  commentMeta: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  reportLink: { color: colors.textMuted, fontSize: 11, fontWeight: '600' },
   userName: { color: colors.text, fontWeight: '700', fontSize: 13 },
   message: { color: colors.text, fontSize: 14, lineHeight: 20 },
   error: { color: colors.danger },

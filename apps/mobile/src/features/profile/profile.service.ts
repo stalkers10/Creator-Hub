@@ -1,10 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
-import type { ChangePasswordRequest, CurrentUserProfile, PublicUserProfile, UpdatePreferencesRequest, UpdateProfileRequest, UserPreferences } from '@content-platform/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AuthResponse, ChangePasswordRequest, CurrentUserProfile, PublicUserProfile, UpdatePreferencesRequest, UpdateProfileRequest, UserPreferences } from '@content-platform/shared';
 
 import { ApiError, apiFetch } from '@/api/client';
+import { authKeys } from '@/features/auth/auth.service';
+import { creatorKeys } from '@/features/creators/creators.service';
 import { mockFeed } from '@/features/subscriber/demo-data';
 import { subscriberDemoMode } from '@/features/subscriber/demo-mode';
 import type { SubscriberPost } from '@/features/subscriber/types';
+import { secureStorage } from '@/lib/secure-storage';
 
 export type SubscriberProfile = CurrentUserProfile;
 export const profileKeys = { me: ['subscriber', 'profile'] as const, public: (id: string) => ['users', 'public', id] as const, saved: ['subscriber', 'saved'] as const };
@@ -53,10 +56,33 @@ export async function uploadProfilePicture(uri: string, mimeType = 'image/jpeg',
 
 export async function getSavedPosts(): Promise<SubscriberPost[]> {
   if (subscriberDemoMode) return mockFeed.posts.filter((post) => post.isSaved);
-  throw new ApiError(501, 'NOT_IMPLEMENTED', 'The API does not provide a saved-content list yet.');
+  return (await apiFetch<{ posts: SubscriberPost[] }>('/posts/saved')).posts;
 }
 
-export function useProfile() { return useQuery({ queryKey: profileKeys.me, queryFn: getProfile, retry: false }); }
+export async function switchCreatorMode(enable: boolean, displayName?: string): Promise<AuthResponse> {
+  const result = await apiFetch<AuthResponse>('/users/me/creator-mode', {
+    method: 'PATCH',
+    body: displayName ? { enable, displayName } : { enable },
+  });
+  await secureStorage.setAccessToken(result.token);
+  return result;
+}
+
+export function useProfile(enabled = true) {
+  return useQuery({ queryKey: profileKeys.me, queryFn: getProfile, enabled, retry: false });
+}
 export function usePublicProfile(id: string) { return useQuery({ queryKey: profileKeys.public(id), queryFn: () => getPublicProfile(id), enabled: Boolean(id), retry: false }); }
 export function useSavedPosts() { return useQuery({ queryKey: profileKeys.saved, queryFn: getSavedPosts, retry: false }); }
+
+export function useCreatorModeMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ enable, displayName }: { enable: boolean; displayName?: string }) => switchCreatorMode(enable, displayName),
+    onSuccess: (result) => {
+      client.setQueryData(authKeys.me, result.user);
+      void client.invalidateQueries({ queryKey: profileKeys.me });
+      void client.invalidateQueries({ queryKey: creatorKeys.all });
+    },
+  });
+}
 

@@ -12,6 +12,7 @@ import type {
 import { useQuery } from '@tanstack/react-query';
 
 import { apiFetch } from '@/api/client';
+import { setVisitorMode } from '@/features/auth/visitor-mode';
 import { secureStorage } from '@/lib/secure-storage';
 import { ApiError } from '@/api/client';
 import { queryClient } from '@/lib/query-client';
@@ -21,6 +22,7 @@ export const authKeys = { me: ['auth', 'me'] as const };
 export async function login(input: LoginRequest): Promise<AuthResponse> {
   const result = await apiFetch<AuthResponse>('/auth/login', { method: 'POST', body: input });
   await secureStorage.setAccessToken(result.token);
+  setVisitorMode(false);
   queryClient.removeQueries({ queryKey: ['subscriber', 'profile'] });
   queryClient.setQueryData(authKeys.me, result.user);
   return result;
@@ -29,6 +31,7 @@ export async function login(input: LoginRequest): Promise<AuthResponse> {
 export async function register(input: RegistrationRequest): Promise<AuthResponse> {
   const result = await apiFetch<AuthResponse>('/auth/register', { method: 'POST', body: input });
   await secureStorage.setAccessToken(result.token);
+  setVisitorMode(false);
   queryClient.removeQueries({ queryKey: ['subscriber', 'profile'] });
   queryClient.setQueryData(authKeys.me, result.user);
   return result;

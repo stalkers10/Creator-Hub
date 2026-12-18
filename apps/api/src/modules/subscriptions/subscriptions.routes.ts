@@ -1,14 +1,18 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { PAYMENT_OPERATORS } from '@content-platform/shared';
 import { z } from 'zod';
 
 import { badRequest, unauthorized } from '../../lib/errors';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { createPlanSchema, createSubscriptionSchema, creatorPlansParamsSchema, updatePlanSchema, uuidParamsSchema } from './subscriptions.schemas';
-import { cancelSubscription, createPlan, deletePlan, getSubscription, listCreatorPlans, listManagedPlans, listSubscriptions, renewSubscription, startSubscription, updatePlan } from './subscriptions.service';
+import { cancelSubscription, createPlan, deletePlan, getSubscription, listActivePlans, listCreatorPlans, listManagedPlans, listSubscriptions, renewSubscription, startSubscription, updatePlan } from './subscriptions.service';
 
 /** Mounted at the API root: paths below are complete. */
 export const subscriptionsRoutes: Router = Router();
+
+subscriptionsRoutes.get('/plans', async (_req, res) => {
+  res.json({ plans: await listActivePlans() });
+});
 
 subscriptionsRoutes.get('/creators/:creatorId/plans', async (req, res) => {
   const { creatorId } = creatorPlansParamsSchema.parse(req.params);
@@ -65,9 +69,12 @@ subscriptionsRoutes.post('/subscriptions/:id/renew', requireAuth, requireRole('s
   res.status(202).json({ payment: await renewSubscription(req.user.id, id, input) });
 });
 
-subscriptionsRoutes.patch('/subscriptions/:id/cancel', requireAuth, requireRole('subscriber'), async (req, res) => {
+const handleCancelSubscription: RequestHandler = async (req, res) => {
   if (!req.user) throw unauthorized();
   const { id } = uuidParamsSchema.parse(req.params);
   if (Object.keys(req.body ?? {}).length) throw badRequest('Cancellation does not accept a request body');
   res.json({ subscription: await cancelSubscription(req.user.id, id) });
-});
+};
+
+subscriptionsRoutes.patch('/subscriptions/:id/cancel', requireAuth, requireRole('subscriber'), handleCancelSubscription);
+subscriptionsRoutes.post('/subscriptions/:id/cancel', requireAuth, requireRole('subscriber'), handleCancelSubscription);

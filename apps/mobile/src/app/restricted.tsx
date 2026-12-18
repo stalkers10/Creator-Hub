@@ -33,6 +33,7 @@ export default function RestrictedMobileAccountScreen() {
           <Text style={styles.meta}>Account created {new Date(profile.data.createdAt).toLocaleDateString()}</Text>
         </View>
       </Card>
+      <Button label="Open admin console" onPress={() => router.push('/(subscriber)/admin')} />
       <Link href="/(subscriber)/profile/edit" asChild><Pressable accessibilityRole="link" style={styles.link}><Text style={styles.linkText}>Edit profile</Text></Pressable></Link>
       <Link href="/(subscriber)/profile/settings" asChild><Pressable accessibilityRole="link" style={styles.link}><Text style={styles.linkText}>Account settings</Text></Pressable></Link>
       <Button label="Sign out" variant="secondary" onPress={signOut} />

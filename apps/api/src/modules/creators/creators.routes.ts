@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { and, asc, count, desc, eq, ilike, lt, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
 import { env } from '../../config/env';
 import { db } from '../../db';
-import { creatorProfiles, follows, posts, users } from '../../db/schema';
+import { comments, creatorProfiles, follows, likes, posts, subscriptions, users } from '../../db/schema';
 import { badRequest, notFound, unauthorized } from '../../lib/errors';
 import { optionalAuth, requireAuth, requireRole } from '../../middleware/auth';
 import { listPosts } from '../posts/posts.service';
@@ -128,6 +128,68 @@ creatorsRoutes.put('/me', requireAuth, requireRole('creator'), async (req, res) 
   });
   if (!profile) throw badRequest('Creator profile could not be saved');
   res.json({ creator: { id: profile.id, displayName: profile.displayName, bio: profile.bio, profilePicture: profile.profilePicture, coverImage: profile.coverImage, category: profile.category, socialLinks: profile.socialLinks, username: savedUsername } });
+});
+
+/** FR12: audience and post statistics for the authenticated creator. */
+creatorsRoutes.get('/me/dashboard', requireAuth, requireRole('creator'), async (req, res) => {
+  if (!req.user) throw unauthorized();
+  const [profile] = await db.select().from(creatorProfiles).where(eq(creatorProfiles.userId, req.user.id)).limit(1);
+  if (!profile) throw notFound('Creator profile not found');
+
+  const now = new Date();
+  const [[followers], [activeSubs], creatorPosts] = await Promise.all([
+    db.select({ value: count() }).from(follows).where(eq(follows.creatorId, profile.id)),
+    db.select({ value: count() }).from(subscriptions).where(
+      and(eq(subscriptions.creatorId, profile.id), eq(subscriptions.status, 'active'), gt(subscriptions.endDate, now)),
+    ),
+    db.select({
+      id: posts.id,
+      type: posts.type,
+      caption: posts.caption,
+      isPremium: posts.isPremium,
+      moderationStatus: posts.moderationStatus,
+      viewCount: posts.viewCount,
+      createdAt: posts.createdAt,
+    }).from(posts).where(eq(posts.creatorId, profile.id)).orderBy(desc(posts.createdAt)),
+  ]);
+
+  const postIds = creatorPosts.map((post) => post.id);
+  const [likeCounts, commentCounts] = postIds.length
+    ? await Promise.all([
+        db.select({ postId: likes.postId, value: count() }).from(likes).where(inArray(likes.postId, postIds)).groupBy(likes.postId),
+        db.select({ postId: comments.postId, value: count() }).from(comments).where(inArray(comments.postId, postIds)).groupBy(comments.postId),
+      ])
+    : [[], []];
+
+  const likesByPost = new Map(likeCounts.map((row) => [row.postId, row.value]));
+  const commentsByPost = new Map(commentCounts.map((row) => [row.postId, row.value]));
+
+  const postStats = creatorPosts.map((post) => ({
+    id: post.id,
+    type: post.type,
+    caption: post.caption,
+    isPremium: post.isPremium,
+    moderationStatus: post.moderationStatus,
+    viewCount: post.viewCount,
+    likeCount: likesByPost.get(post.id) ?? 0,
+    commentCount: commentsByPost.get(post.id) ?? 0,
+    createdAt: post.createdAt.toISOString(),
+  }));
+
+  const publishedPosts = postStats.filter((post) => post.moderationStatus === 'visible');
+  res.json({
+    dashboard: {
+      creatorId: profile.id,
+      approvalStatus: profile.approvalStatus,
+      followerCount: followers?.value ?? 0,
+      publishedPostCount: publishedPosts.length,
+      activeSubscriberCount: activeSubs?.value ?? 0,
+      totalViews: postStats.reduce((sum, post) => sum + post.viewCount, 0),
+      totalLikes: postStats.reduce((sum, post) => sum + post.likeCount, 0),
+      totalComments: postStats.reduce((sum, post) => sum + post.commentCount, 0),
+      posts: postStats,
+    },
+  });
 });
 
 creatorsRoutes.get('/:id', optionalAuth, async (req, res) => {

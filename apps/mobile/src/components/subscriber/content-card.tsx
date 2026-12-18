@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { Avatar } from '@/components/subscriber/avatar';
+import { getShareLink, reportTarget, toggleLike, toggleSave } from '@/features/social/social.service';
 import { relativeTime } from '@/features/subscriber/format';
-import { toggleLike, toggleSave } from '@/features/social/social.service';
 import type { SubscriberPost } from '@/features/subscriber/types';
 import { colors } from '@/theme/colors';
 
@@ -15,19 +15,59 @@ export function ContentCard({ post }: { post: SubscriberPost }) {
   const [saved, setSaved] = useState(post.isSaved);
   const [likes, setLikes] = useState(post.likeCount);
   const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [reporting, setReporting] = useState(false);
+  const [reason, setReason] = useState('');
+  const [submittingReport, setSubmittingReport] = useState(false);
   const locked = post.isPremium && !post.viewerHasAccess;
   const imageUrl = locked ? post.previewImageUrl : post.media[0]?.url;
 
   async function like() {
-    setError('');
-    try { await toggleLike(post.id); setLiked((value) => !value); setLikes((value) => value + (liked ? -1 : 1)); }
+    setError(''); setStatus('');
+    try {
+      const result = await toggleLike(post.id);
+      if (result) { setLiked(result.liked); setLikes(result.likeCount); }
+      else { setLiked((value) => !value); setLikes((value) => value + (liked ? -1 : 1)); }
+    }
     catch (cause) { setError(cause instanceof ApiError ? cause.message : 'Could not update your like.'); }
   }
 
   async function save() {
-    setError('');
-    try { await toggleSave(post.id); setSaved((value) => !value); }
+    setError(''); setStatus('');
+    try {
+      const result = await toggleSave(post.id);
+      setSaved((value) => result ? result.saved : !value);
+    }
     catch (cause) { setError(cause instanceof ApiError ? cause.message : 'Could not save this post.'); }
+  }
+
+  async function sharePost() {
+    setError(''); setStatus('');
+    try {
+      const link = await getShareLink(post.id);
+      await Share.share({
+        message: `${post.creator.displayName} on CreatorHub: ${link.deepLink}`,
+        url: link.deepLink,
+      });
+    } catch (cause) {
+      if (cause instanceof ApiError) setError(cause.message);
+    }
+  }
+
+  async function submitReport() {
+    if (submittingReport) return;
+    setError(''); setStatus('');
+    setSubmittingReport(true);
+    try {
+      await reportTarget({ targetType: 'post', targetId: post.id, reason });
+      setReporting(false);
+      setReason('');
+      setStatus('Report submitted. Thank you for helping keep CreatorHub safe.');
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'Could not submit report.');
+    } finally {
+      setSubmittingReport(false);
+    }
   }
 
   return (
@@ -58,8 +98,30 @@ export function ContentCard({ post }: { post: SubscriberPost }) {
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" accessibilityLabel={liked ? 'Unlike post' : 'Like post'} onPress={like} style={styles.action}><Text style={[styles.glyph, liked && styles.selected]}>{liked ? '♥' : '♡'}</Text><Text style={styles.count}>{likes}</Text></Pressable>
         <Link href={{ pathname: '/(subscriber)/content/[id]', params: { id: post.id } }} asChild><Pressable accessibilityRole="link" style={styles.action}><Text style={styles.glyph}>◯</Text><Text style={styles.count}>{post.commentCount}</Text></Pressable></Link>
+        <Pressable accessibilityRole="button" accessibilityLabel="Share post" onPress={sharePost} style={styles.action}><Text style={styles.glyph}>↗</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Report post" onPress={() => { setReporting((v) => !v); setError(''); setStatus(''); }} style={styles.action}><Text style={[styles.glyph, reporting && styles.selected]}>⚑</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={saved ? 'Remove from saved posts' : 'Save post'} onPress={save} style={styles.save}><Text style={[styles.glyph, saved && styles.selected]}>{saved ? '▣' : '▢'}</Text></Pressable>
       </View>
+      {reporting ? (
+        <View style={styles.reportBox}>
+          <TextInput
+            value={reason}
+            onChangeText={setReason}
+            placeholder="Why are you reporting this post?"
+            placeholderTextColor={colors.textMuted}
+            style={styles.reportInput}
+          />
+          <View style={styles.reportActions}>
+            <Pressable onPress={() => { setReporting(false); setReason(''); }} style={styles.reportCancel}>
+              <Text style={styles.reportCancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable disabled={submittingReport} onPress={() => void submitReport()} style={styles.reportSubmit}>
+              <Text style={styles.reportSubmitText}>{submittingReport ? 'Sending…' : 'Submit report'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+      {status ? <Text style={styles.status}>{status}</Text> : null}
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     </View>
   );
@@ -84,11 +146,19 @@ const styles = StyleSheet.create({
   preview: { color: colors.textMuted, lineHeight: 20, fontSize: 14 },
   caption: { color: colors.text, lineHeight: 21, fontSize: 14 },
   join: { color: colors.primary, fontWeight: '700', paddingVertical: 2 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 20, paddingTop: 2 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 42, minWidth: 40 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: 2 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 42, minWidth: 36 },
   save: { marginLeft: 'auto', minHeight: 42, minWidth: 42, alignItems: 'flex-end', justifyContent: 'center' },
-  glyph: { color: colors.textMuted, fontSize: 23 },
+  glyph: { color: colors.textMuted, fontSize: 21 },
   selected: { color: colors.primary },
   count: { color: colors.textMuted, fontSize: 13 },
+  reportBox: { gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border },
+  reportInput: { color: colors.text, fontSize: 13, minHeight: 38, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  reportActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
+  reportCancel: { paddingHorizontal: 10, paddingVertical: 7 },
+  reportCancelText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
+  reportSubmit: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, backgroundColor: colors.primary },
+  reportSubmitText: { color: colors.surface, fontSize: 12, fontWeight: '700' },
+  status: { color: colors.success, fontSize: 12 },
   error: { color: colors.danger, fontSize: 12 },
 });

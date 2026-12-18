@@ -21,6 +21,12 @@ export const changePasswordSchema = z.object({
   newPassword: passwordValue,
 }).strict();
 
+export const creatorModeSchema = z.object({
+  enable: z.boolean(),
+  displayName: z.string().trim().min(1).max(80).optional(),
+}).strict();
+
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type CreatorModeInput = z.infer<typeof creatorModeSchema>;

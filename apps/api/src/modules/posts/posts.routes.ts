@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { unauthorized } from '../../lib/errors';
 import { optionalAuth, requireAuth, requireRole } from '../../middleware/auth';
 import { createPostSchema, listPostsQuerySchema, postIdParamsSchema, updatePostSchema } from './posts.schemas';
-import { createPost, deletePost, getOwnedPostPage, getPost, listPosts, updatePost } from './posts.service';
+import { createPost, deletePost, getOwnedPostPage, getPost, getPostShareLink, listPosts, listSavedPosts, updatePost } from './posts.service';
 
 export const postsRoutes: Router = Router();
 
@@ -18,14 +18,26 @@ postsRoutes.get('/me', requireAuth, requireRole('creator'), async (req, res) => 
   res.json(await getOwnedPostPage(req.user.id, query.cursor, query.limit));
 });
 
+/** FR37: list saved posts for the authenticated user. */
+postsRoutes.get('/saved', requireAuth, async (req, res) => {
+  if (!req.user) throw unauthorized();
+  res.json({ posts: await listSavedPosts(req.user.id) });
+});
+
 postsRoutes.get('/', optionalAuth, async (req, res) => {
   const query = listPostsQuerySchema.parse(req.query);
   res.json(await listPosts(query, req.user?.id));
 });
 
+/** FR38: shareable link for a visible post. */
+postsRoutes.get('/:id/share', async (req, res) => {
+  const { id } = postIdParamsSchema.parse(req.params);
+  res.json(await getPostShareLink(id));
+});
+
 postsRoutes.get('/:id', optionalAuth, async (req, res) => {
   const { id } = postIdParamsSchema.parse(req.params);
-  res.json(await getPost(req.user?.id, id));
+  res.json(await getPost(req.user?.id, id, true));
 });
 
 postsRoutes.patch('/:id', requireAuth, requireRole('creator'), async (req, res) => {

@@ -17,7 +17,7 @@ export type PostView = {
   id: string; type: PostType; caption: string | null; textContent: string | null; createdAt: string; updatedAt: string;
   moderationStatus: ModerationStatus; isPremium: boolean; viewerHasAccess: boolean;
   creator: CreatorSummary; media: { url: string; mediaType: 'image' | 'video'; duration: number | null }[];
-  likeCount: number; commentCount: number; isLiked: boolean; isSaved: boolean;
+  viewCount: number; likeCount: number; commentCount: number; isLiked: boolean; isSaved: boolean;
   previewText: string | null; previewImageUrl: string | null;
 };
 
@@ -172,7 +172,7 @@ async function serializePage(rows: { post: Post; creator: CreatorSummary }[], vi
       moderationStatus: post.moderationStatus, isPremium: post.isPremium, viewerHasAccess: authorized,
       creator: { id: creator.id, displayName: creator.displayName, profilePicture: creator.profilePicture },
       media: await Promise.all(postMedia.filter((asset) => asset.deliveryType === 'authenticated' && asset.format).map(async (asset) => ({ url: signedDeliveryUrl(asset), mediaType: asset.mediaType, duration: asset.duration }))),
-      likeCount: likesByPost.get(post.id) ?? 0, commentCount: commentsByPost.get(post.id) ?? 0,
+      viewCount: post.viewCount, likeCount: likesByPost.get(post.id) ?? 0, commentCount: commentsByPost.get(post.id) ?? 0,
       isLiked: liked.has(post.id), isSaved: saved.has(post.id),
       previewText: post.isPremium && !authorized ? 'Members only' : null, previewImageUrl: null,
     } satisfies PostView;
@@ -202,14 +202,24 @@ export async function listPosts(input: { creatorId?: string; cursor?: string; li
   return { posts: serialized, nextCursor: hasMore && last ? encodePostCursor(last.createdAt, last.id) : null };
 }
 
-export async function getPost(userId: string | undefined, postId: string) {
+export async function getPost(userId: string | undefined, postId: string, recordView = false) {
   const [row] = await db.select({ post: posts, creator: { id: creatorProfiles.id, userId: creatorProfiles.userId, displayName: creatorProfiles.displayName, profilePicture: creatorProfiles.profilePicture }, userStatus: users.status })
     .from(posts).innerJoin(creatorProfiles, eq(creatorProfiles.id, posts.creatorId)).innerJoin(users, eq(users.id, creatorProfiles.userId))
     .where(eq(posts.id, postId)).limit(1);
   if (!row || row.userStatus !== 'active') throw notFound('Post not found');
   const owner = Boolean(userId && userId === row.creator.userId);
   if (row.post.moderationStatus !== 'visible' && !owner) throw notFound('Post not found');
-  const [post] = await serializePage([{ post: row.post, creator: { id: row.creator.id, userId: row.creator.userId, displayName: row.creator.displayName, profilePicture: row.creator.profilePicture } }], userId);
+
+  let postRecord = row.post;
+  if (recordView && row.post.moderationStatus === 'visible' && !owner) {
+    const [updated] = await db.update(posts)
+      .set({ viewCount: sql`${posts.viewCount} + 1` })
+      .where(eq(posts.id, postId))
+      .returning();
+    if (updated) postRecord = updated;
+  }
+
+  const [post] = await serializePage([{ post: postRecord, creator: { id: row.creator.id, userId: row.creator.userId, displayName: row.creator.displayName, profilePicture: row.creator.profilePicture } }], userId);
   const commentsList = post?.viewerHasAccess ? await db.select({ id: comments.id, userName: users.name, message: comments.text, createdAt: comments.createdAt })
     .from(comments).innerJoin(users, eq(users.id, comments.userId)).where(eq(comments.postId, postId)).orderBy(desc(comments.createdAt)).limit(50) : [];
   return { post, comments: commentsList.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() })) };
@@ -225,5 +235,49 @@ export async function patchOwnedPost(userId: string, postId: string, input: Upda
 
 export async function getOwnedPostPage(userId: string, cursor?: string, limit = 20) {
   return listPosts({ cursor, limit }, userId, true);
+}
+
+/** FR37: list posts saved by the authenticated user, newest saved first. */
+export async function listSavedPosts(userId: string, limit = 50): Promise<PostView[]> {
+  const rows = await db
+    .select({
+      post: posts,
+      creator: {
+        id: creatorProfiles.id,
+        userId: creatorProfiles.userId,
+        displayName: creatorProfiles.displayName,
+        profilePicture: creatorProfiles.profilePicture,
+      },
+    })
+    .from(savedPosts)
+    .innerJoin(posts, eq(posts.id, savedPosts.postId))
+    .innerJoin(creatorProfiles, eq(creatorProfiles.id, posts.creatorId))
+    .innerJoin(users, eq(users.id, creatorProfiles.userId))
+    .where(and(eq(savedPosts.userId, userId), eq(posts.moderationStatus, 'visible'), eq(users.status, 'active')))
+    .orderBy(desc(savedPosts.savedAt))
+    .limit(limit);
+
+  return serializePage(rows, userId);
+}
+
+/** FR38: return a canonical shareable link for a visible post. */
+export async function getPostShareLink(postId: string): Promise<{ postId: string; url: string; deepLink: string }> {
+  const [row] = await db
+    .select({ id: posts.id, moderationStatus: posts.moderationStatus, userStatus: users.status })
+    .from(posts)
+    .innerJoin(creatorProfiles, eq(creatorProfiles.id, posts.creatorId))
+    .innerJoin(users, eq(users.id, creatorProfiles.userId))
+    .where(eq(posts.id, postId))
+    .limit(1);
+
+  if (!row || row.moderationStatus !== 'visible' || row.userStatus !== 'active') {
+    throw notFound('Post not found');
+  }
+
+  return {
+    postId: row.id,
+    url: `/posts/${row.id}`,
+    deepLink: `contentplatform://content/${row.id}`,
+  };
 }
 

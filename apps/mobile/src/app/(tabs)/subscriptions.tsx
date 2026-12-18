@@ -19,6 +19,7 @@ export default function SubscriptionsScreen() {
       {memberships.isLoading ? <LoadingState label="Loading memberships" /> : memberships.isError ? <ErrorState message={memberships.error.message} onRetry={() => void memberships.refetch()} /> : memberships.data?.subscriptions.length ? <>
         <Text style={styles.summary}>{activeCount} active {activeCount === 1 ? 'membership' : 'memberships'}</Text>
         {memberships.data.subscriptions.map((membership) => <SubscriptionCard key={membership.id} membership={membership} />)}
+        <Button label="Payment history" variant="secondary" onPress={() => router.push('/(subscriber)/profile/payments')} />
         <Button label="Discover creators" variant="secondary" onPress={() => router.push('/(tabs)/explore')} />
       </> : <EmptyState title="No memberships yet" message="Join a creator’s community to unlock their members-only work." actionLabel="Discover creators" onAction={() => router.push('/(tabs)/explore')} />}
     </Screen>

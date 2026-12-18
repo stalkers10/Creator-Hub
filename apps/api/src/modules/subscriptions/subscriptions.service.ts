@@ -2,8 +2,10 @@ import { and, count, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { db } from '../../db';
-import { creatorProfiles, payments, subscriptionPlans, subscriptions, users } from '../../db/schema';
+import { creatorProfiles, notifications, payments, subscriptionPlans, subscriptions, users } from '../../db/schema';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../../lib/errors';
+import { getTransactionStatus, type CampayTransactionStatus } from '../../lib/campay';
+import { campayPaymentGateway, isCampayConfigured } from '../payments/campay.gateway';
 import type { CreatePlanInput, UpdatePlanInput } from './subscriptions.types';
 
 const durationForInterval = (interval: 'monthly' | 'yearly') => interval === 'monthly' ? 30 : 365;
@@ -28,6 +30,36 @@ export async function requireApprovedCreator(userId: string) {
     throw forbidden('An approved, active creator account is required');
   }
   return creator.profile;
+}
+
+export async function listActivePlans() {
+  const rows = await db.select({
+    id: subscriptionPlans.id,
+    creatorId: subscriptionPlans.creatorId,
+    creatorDisplayName: creatorProfiles.displayName,
+    name: subscriptionPlans.name,
+    description: subscriptionPlans.description,
+    price: subscriptionPlans.price,
+    currency: subscriptionPlans.currency,
+    billingInterval: subscriptionPlans.billingInterval,
+    durationDays: subscriptionPlans.durationDays,
+    benefits: subscriptionPlans.benefits,
+    approvalStatus: creatorProfiles.approvalStatus,
+    creatorStatus: users.status,
+    creatorRole: users.role,
+  })
+    .from(subscriptionPlans)
+    .leftJoin(creatorProfiles, eq(creatorProfiles.id, subscriptionPlans.creatorId))
+    .leftJoin(users, eq(users.id, creatorProfiles.userId))
+    .where(eq(subscriptionPlans.isActive, true))
+    .orderBy(subscriptionPlans.price);
+
+  return rows
+    .filter((row) => row.creatorId === null || (row.approvalStatus === 'approved' && row.creatorStatus === 'active' && row.creatorRole === 'creator'))
+    .map(({ approvalStatus: _approval, creatorStatus: _status, creatorRole: _role, ...plan }) => ({
+      ...plan,
+      priceXaf: plan.currency === 'XAF' ? plan.price : 0,
+    }));
 }
 
 export async function listCreatorPlans(creatorId: string) {
@@ -175,7 +207,8 @@ export async function cancelSubscription(userId: string, subscriptionId: string)
 
 export async function expireSubscriptions(now = new Date()) {
   return db.update(subscriptions).set({ status: 'expired', updatedAt: now })
-    .where(and(eq(subscriptions.status, 'active'), lte(subscriptions.endDate, now))).returning({ id: subscriptions.id });
+    .where(and(eq(subscriptions.status, 'active'), lte(subscriptions.endDate, now)))
+    .returning({ id: subscriptions.id, userId: subscriptions.userId });
 }
 
 export type PaymentGateway = {
@@ -183,19 +216,24 @@ export type PaymentGateway = {
   verify(providerReference: string): Promise<'pending' | 'success' | 'failed'>;
 };
 
-/** Module 06 supplies the actual provider adapter. Until then, no payment is simulated. */
+/** Fallback adapter used when Campay credentials are not configured. */
 export const unavailablePaymentGateway: PaymentGateway = {
   async initiate() { throw new AppError(503, 'PAYMENT_PROVIDER_UNAVAILABLE', 'Payment provider integration is not configured. Your membership remains pending.'); },
   async verify() { throw new AppError(503, 'PAYMENT_PROVIDER_UNAVAILABLE', 'Payment verification is not configured. No membership has been activated.'); },
 };
 
-let configuredPaymentGateway: PaymentGateway = unavailablePaymentGateway;
-/** Called by a future provider bootstrap (Module 06); no provider is selected in this module. */
-export function configureSubscriptionPaymentGateway(gateway: PaymentGateway): void {
-  configuredPaymentGateway = gateway;
+let customPaymentGateway: PaymentGateway | null = null;
+/** Overrides the default payment gateway (useful in tests or custom provider setups). */
+export function configureSubscriptionPaymentGateway(gateway: PaymentGateway | null): void {
+  customPaymentGateway = gateway;
 }
 
-export async function initiatePayment(userId: string, input: { subscriptionId: string; operator: 'mtn' | 'orange'; phoneNumber: string; idempotencyKey: string }, gateway: PaymentGateway = configuredPaymentGateway, isRenewal = false) {
+export function getActivePaymentGateway(): PaymentGateway {
+  if (customPaymentGateway) return customPaymentGateway;
+  return isCampayConfigured() ? campayPaymentGateway : unavailablePaymentGateway;
+}
+
+export async function initiatePayment(userId: string, input: { subscriptionId: string; operator: 'mtn' | 'orange'; phoneNumber: string; idempotencyKey: string }, gateway: PaymentGateway = getActivePaymentGateway(), isRenewal = false) {
   const [prior] = await db.select({ payment: payments }).from(payments)
     .innerJoin(subscriptions, eq(subscriptions.id, payments.subscriptionId))
     .where(and(eq(payments.idempotencyKey, input.idempotencyKey), eq(payments.subscriptionId, input.subscriptionId), eq(subscriptions.userId, userId))).limit(1);
@@ -227,11 +265,77 @@ export async function initiatePayment(userId: string, input: { subscriptionId: s
   return payment;
 }
 
-export async function renewSubscription(userId: string, subscriptionId: string, input: { operator: 'mtn' | 'orange'; phoneNumber: string; idempotencyKey: string }) {
-  return initiatePayment(userId, { subscriptionId, ...input }, configuredPaymentGateway, true);
+export async function renewSubscription(userId: string, subscriptionId: string, input: { operator: 'mtn' | 'orange'; phoneNumber: string; idempotencyKey: string }, gateway: PaymentGateway = getActivePaymentGateway()) {
+  return initiatePayment(userId, { subscriptionId, ...input }, gateway, true);
 }
 
-export async function verifyPayment(userId: string, paymentId: string, gateway: PaymentGateway = configuredPaymentGateway) {
+/**
+ * Atomically finalizes a pending payment and activates/renews or marks the subscription failed.
+ * Safe against duplicate concurrent callbacks/verifications (FR31, FR34).
+ */
+async function finalizePaymentResult(
+  paymentRow: { id: string; subscriptionId: string; isRenewal: boolean },
+  subscriptionUserId: string,
+  plan: typeof subscriptionPlans.$inferSelect,
+  result: 'success' | 'failed',
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const now = new Date();
+    const [updated] = await tx.update(payments).set({ status: result, confirmedAt: now })
+      .where(and(eq(payments.id, paymentRow.id), eq(payments.status, 'pending')))
+      .returning({ id: payments.id });
+
+    if (!updated) return false;
+
+    if (result === 'success') {
+      const [current] = await tx.select().from(subscriptions).where(eq(subscriptions.id, paymentRow.subscriptionId)).for('update');
+      const canActivate = paymentRow.isRenewal
+        ? current?.status === 'active' || current?.status === 'expired'
+        : current?.status === 'pending';
+      if (!current || !canActivate) throw conflict('The membership is no longer available for payment activation');
+      const interval = paymentRow.isRenewal ? plan.billingInterval : current.planBillingInterval ?? 'monthly';
+      const baseDate = paymentRow.isRenewal && current.status === 'active' && current.endDate && current.endDate > now ? current.endDate : now;
+      const endDate = addBillingInterval(baseDate, interval);
+      const [activated] = await tx.update(subscriptions).set({
+        status: 'active',
+        startDate: current.status === 'active' && current.startDate ? current.startDate : now,
+        endDate,
+        cancelAtPeriodEnd: false,
+        cancelledAt: null,
+        updatedAt: now,
+        ...(paymentRow.isRenewal ? {
+          planName: plan.name,
+          planPrice: plan.price,
+          planCurrency: plan.currency,
+          planBillingInterval: plan.billingInterval,
+          planDescription: plan.description,
+          planBenefits: plan.benefits,
+        } : {}),
+      }).where(eq(subscriptions.id, paymentRow.subscriptionId)).returning({ id: subscriptions.id });
+      if (!activated) throw conflict('The pending membership is no longer available for activation');
+
+      await tx.insert(notifications).values({
+        userId: subscriptionUserId,
+        type: 'payment_result',
+        message: `Payment confirmed for ${plan.name}. Your subscription is active until ${endDate.toLocaleDateString('en-GB')}.`,
+      });
+    } else {
+      if (!paymentRow.isRenewal) {
+        await tx.update(subscriptions).set({ status: 'failed', updatedAt: now })
+          .where(and(eq(subscriptions.id, paymentRow.subscriptionId), eq(subscriptions.status, 'pending')));
+      }
+      await tx.insert(notifications).values({
+        userId: subscriptionUserId,
+        type: 'payment_result',
+        message: `Payment failed for ${plan.name}. Please try again.`,
+      });
+    }
+
+    return true;
+  });
+}
+
+export async function verifyPayment(userId: string, paymentId: string, gateway: PaymentGateway = getActivePaymentGateway()) {
   const [payment] = await db.select({ payment: payments, subscription: subscriptions, plan: subscriptionPlans })
     .from(payments).innerJoin(subscriptions, eq(subscriptions.id, payments.subscriptionId))
     .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, subscriptions.planId))
@@ -241,29 +345,76 @@ export async function verifyPayment(userId: string, paymentId: string, gateway: 
   if (!payment.payment.providerReference) throw badRequest('Payment has no provider reference');
   const result = await gateway.verify(payment.payment.providerReference);
   if (result === 'pending') return formatMembership(payment.subscription.id, userId);
-  await db.transaction(async (tx) => {
-    const [updated] = await tx.update(payments).set({ status: result, confirmedAt: new Date() })
-      .where(and(eq(payments.id, paymentId), eq(payments.status, 'pending'))).returning({ id: payments.id });
-    if (updated && result === 'success') {
-      const now = new Date();
-      const [current] = await tx.select().from(subscriptions).where(eq(subscriptions.id, payment.subscription.id)).for('update');
-      const canActivate = payment.payment.isRenewal
-        ? current?.status === 'active' || current?.status === 'expired'
-        : current?.status === 'pending';
-      if (!current || !canActivate) throw conflict('The membership is no longer available for payment activation');
-      const interval = payment.payment.isRenewal ? payment.plan.billingInterval : current.planBillingInterval ?? 'monthly';
-      const baseDate = payment.payment.isRenewal && current.status === 'active' && current.endDate && current.endDate > now ? current.endDate : now;
-      const [activated] = await tx.update(subscriptions).set({ status: 'active',
-        startDate: current.status === 'active' && current.startDate ? current.startDate : now,
-        endDate: addBillingInterval(baseDate, interval), cancelAtPeriodEnd: false, cancelledAt: null, updatedAt: now,
-        ...(payment.payment.isRenewal ? { planName: payment.plan.name, planPrice: payment.plan.price, planCurrency: payment.plan.currency,
-          planBillingInterval: payment.plan.billingInterval, planDescription: payment.plan.description, planBenefits: payment.plan.benefits } : {}) })
-        .where(eq(subscriptions.id, payment.subscription.id)).returning({ id: subscriptions.id });
-      if (!activated) throw conflict('The pending membership is no longer available for activation');
-    } else if (updated && result === 'failed' && !payment.payment.isRenewal) {
-      await tx.update(subscriptions).set({ status: 'failed', updatedAt: new Date() })
-        .where(and(eq(subscriptions.id, payment.subscription.id), eq(subscriptions.status, 'pending')));
-    }
-  });
+  await finalizePaymentResult(payment.payment, userId, payment.plan, result);
   return formatMembership(payment.subscription.id, userId);
+}
+
+/**
+ * FR31 / FR34: process a verified Campay callback.
+ * Re-queries Campay directly by providerReference, verifies amount/currency, and processes once.
+ */
+export async function handleCampayWebhook(
+  reference: string,
+  fetchStatus: (ref: string) => Promise<CampayTransactionStatus> = getTransactionStatus,
+): Promise<{ processed: boolean; status: 'pending' | 'success' | 'failed' }> {
+  const [row] = await db.select({ payment: payments, subscription: subscriptions, plan: subscriptionPlans })
+    .from(payments)
+    .innerJoin(subscriptions, eq(subscriptions.id, payments.subscriptionId))
+    .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, subscriptions.planId))
+    .where(eq(payments.providerReference, reference))
+    .limit(1);
+
+  if (!row) throw notFound(`Payment not found for provider reference ${reference}`);
+  if (row.payment.status !== 'pending') {
+    return { processed: false, status: row.payment.status };
+  }
+
+  const verified = await fetchStatus(reference);
+  if (verified.reference !== reference) {
+    throw new AppError(502, 'PAYMENT_PROVIDER_ERROR', 'Campay transaction reference did not match');
+  }
+  if (verified.status === 'PENDING') {
+    return { processed: false, status: 'pending' };
+  }
+  if (
+    Number(verified.amount) !== row.payment.amount
+    || verified.currency.toUpperCase() !== row.payment.currency.toUpperCase()
+  ) {
+    throw new AppError(400, 'PAYMENT_AMOUNT_MISMATCH', 'Verified transaction amount or currency did not match payment');
+  }
+
+  const mappedStatus = verified.status === 'SUCCESSFUL' ? 'success' : 'failed';
+  const processed = await finalizePaymentResult(row.payment, row.subscription.userId, row.plan, mappedStatus);
+  return { processed, status: mappedStatus };
+}
+
+/** FR33: list payment history for the authenticated user, newest first. */
+export async function listUserPayments(userId: string) {
+  const rows = await db.select({
+    payment: payments,
+    planName: sql<string>`coalesce(${subscriptions.planName}, ${subscriptionPlans.name})`,
+    creatorName: creatorProfiles.displayName,
+  })
+    .from(payments)
+    .innerJoin(subscriptions, eq(subscriptions.id, payments.subscriptionId))
+    .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, subscriptions.planId))
+    .leftJoin(creatorProfiles, eq(creatorProfiles.id, sql`coalesce(${subscriptions.creatorId}, ${subscriptionPlans.creatorId})`))
+    .where(eq(subscriptions.userId, userId))
+    .orderBy(desc(payments.createdAt));
+
+  return rows.map(({ payment, planName, creatorName }) => ({
+    id: payment.id,
+    subscriptionId: payment.subscriptionId,
+    planName,
+    creatorName: creatorName ?? null,
+    amount: payment.amount,
+    currency: payment.currency,
+    operator: payment.operator,
+    phoneNumber: payment.phoneNumber,
+    providerReference: payment.providerReference,
+    isRenewal: payment.isRenewal,
+    status: payment.status,
+    createdAt: payment.createdAt.toISOString(),
+    confirmedAt: payment.confirmedAt?.toISOString() ?? null,
+  }));
 }
