@@ -1,0 +1,496 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create `k8s/namespace.yaml`": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034595720
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034603205
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034661978
+      }
+    ],
+    "2.1 Create `k8s/postgres-statefulset.yaml`": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034595780
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034668370
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034870669
+      }
+    ],
+    "2.2 Validate `postgres-statefulset.yaml` schema": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034595819
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034927555
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035241088
+      }
+    ],
+    "3.1 Create `k8s/migration-job.yaml`": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034595858
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034675948
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034888732
+      }
+    ],
+    "3.2 Validate `migration-job.yaml` schema": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034595897
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034940342
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035266411
+      }
+    ],
+    "4.1 Create `k8s/api-deployment.yaml`": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034595937
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034680832
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034908922
+      }
+    ],
+    "4.2 Validate `api-deployment.yaml` schema": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034595980
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034959473
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035284518
+      }
+    ],
+    "5. Checkpoint — validate all Kubernetes manifests": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596055
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041288478
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041314691
+      }
+    ],
+    "6.1 Write the `builder` stage": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596116
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035318779
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035417191
+      }
+    ],
+    "6.2 Write the `runtime` stage": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596155
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035420472
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035450534
+      }
+    ],
+    "6.3 Smoke-test the Dockerfile locally": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596197
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035455108
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798039995160
+      }
+    ],
+    "7.1 Define the pipeline skeleton and global configuration": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596233
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035461255
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040003706
+      }
+    ],
+    "7.2 Implement the `Checkout` and `Install Dependencies` stages": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596273
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040006930
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040055147
+      }
+    ],
+    "7.3 Implement the `Quality Checks` stage": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596315
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040059054
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040104447
+      }
+    ],
+    "7.4 Implement the `Build` stage": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596361
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040109257
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040138583
+      }
+    ],
+    "7.5 Implement the `Docker Build` stage": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596401
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040146683
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040180965
+      }
+    ],
+    "7.6 Implement the `Docker Push` stage": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596440
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040187232
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040215180
+      }
+    ],
+    "7.7 Implement the `Deploy` stage — pre-flight checks": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596478
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040225110
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040266813
+      }
+    ],
+    "7.8 Implement the `Deploy` stage — credential binding and secret creation": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596514
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040871486
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040904769
+      }
+    ],
+    "7.9 Implement the `Deploy` stage — PostgreSQL StatefulSet and Migration Job": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596551
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040908035
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040949089
+      }
+    ],
+    "7.10 Implement the `Deploy` stage — API Deployment and rollout check": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596588
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040953433
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040994452
+      }
+    ],
+    "7.11 Implement the `EAS Build` stage": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596623
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798040997933
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041034394
+      }
+    ],
+    "8. Checkpoint — full Jenkinsfile review": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596663
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041318147
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041649165
+      }
+    ],
+    "9.1 Run the secret hygiene grep": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596704
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041043497
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041211462
+      }
+    ],
+    "9.2 Run all Kubernetes manifests through dry-run validation one final time": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596748
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041215736
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041279647
+      }
+    ],
+    "10. Final checkpoint — Ensure all validation steps pass": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034596840
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041659409
+      },
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798042591965
+      }
+    ],
+    "1. Create the `k8s/` directory and namespace manifest": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798034662011
+      }
+    ],
+    "2. Create Kubernetes manifests for PostgreSQL": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035241125
+      }
+    ],
+    "3. Create the Migration Job manifest template": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035266443
+      }
+    ],
+    "4. Create the API Deployment and Service manifest": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798035284595
+      }
+    ],
+    "6. Create the multi-stage `apps/api/Dockerfile`": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798039995208
+      }
+    ],
+    "7. Write the `Jenkinsfile`": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041034428
+      }
+    ],
+    "9. Final validation — secret hygiene check": [
+      {
+        "executionId": "38f3c5b0-47b9-403f-b24b-dab14b90e7a6",
+        "chatSessionId": "sess_3b69ddf6-abb6-4194-881f-76637c5852d0",
+        "timestamp": 1798041279696
+      }
+    ]
+  }
+}
