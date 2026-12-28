@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiFetch } from '@/api/client';
@@ -60,7 +61,13 @@ export function usePublicPlans() {
 
 export function useQuotaUpdater() {
   const client = useQueryClient();
-  return (quota: LiveQuotaStatus) => client.setQueryData(usageKeys.quota, quota);
+  return useCallback(
+    (quota: LiveQuotaStatus) => {
+      void client.cancelQueries({ queryKey: usageKeys.quota });
+      client.setQueryData(usageKeys.quota, quota);
+    },
+    [client],
+  );
 }
 
 export function formatRemainingTime(seconds: number | null): string {

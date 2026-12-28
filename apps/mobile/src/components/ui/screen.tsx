@@ -18,7 +18,7 @@ export function Screen({ children, scroll = true }: Props) {
             {children}
           </ScrollView>
         ) : (
-          <View style={styles.content}>{children}</View>
+          <View style={[styles.content, styles.flex]}>{children}</View>
         )}
       </KeyboardAvoidingView>
     </SafeAreaView>

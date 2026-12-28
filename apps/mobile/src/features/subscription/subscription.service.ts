@@ -83,7 +83,7 @@ export async function beginCheckout(input: {
   planId: string;
   operator: 'mtn' | 'orange';
   phoneNumber: string;
-}): Promise<{ subscription: Membership; paymentId: string | null; paymentPending: boolean }> {
+}): Promise<{ subscription: Membership; paymentId: string | null; providerUnavailable: boolean }> {
   const { subscription } = await apiFetch<{
     subscription: Membership & { paymentRequired: boolean; message: string };
   }>('/subscriptions', {
@@ -100,10 +100,10 @@ export async function beginCheckout(input: {
         phoneNumber: input.phoneNumber,
       },
     });
-    return { subscription, paymentId: payment.id, paymentPending: false };
+    return { subscription, paymentId: payment.id, providerUnavailable: false };
   } catch (error) {
     if (error instanceof ApiError && error.code === 'PAYMENT_PROVIDER_UNAVAILABLE') {
-      return { subscription, paymentId: null, paymentPending: true };
+      return { subscription, paymentId: null, providerUnavailable: true };
     }
     throw error;
   }
@@ -138,13 +138,17 @@ export async function beginRenewal(input: {
   return { paymentId: payment.id };
 }
 
-export async function verifyPaymentStatus(paymentId: string): Promise<Membership> {
-  return (
+export async function verifyPaymentStatus(paymentId: string) {
+  const membership = (
     await apiFetch<{ subscription: Membership }>(
       `/payments/${encodeURIComponent(paymentId)}/verify`,
       { method: 'POST' },
     )
   ).subscription;
+  // A renewal can still be pending while the previous paid period is active.
+  const payment = (await getPaymentHistory()).find((p) => p.id === paymentId);
+  if (!payment) throw new Error('Payment status unavailable. Check payment history.');
+  return { membership, status: payment.status };
 }
 
 export async function getPaymentHistory(): Promise<PaymentRecord[]> {
@@ -156,6 +160,8 @@ function invalidateMembershipQueries(queryClient: ReturnType<typeof useQueryClie
   void queryClient.invalidateQueries({ queryKey: subscriptionKeys.plans });
   void queryClient.invalidateQueries({ queryKey: subscriptionKeys.payments });
   void queryClient.invalidateQueries({ queryKey: usageKeys.quota });
+  for (const key of ['feed', 'content', 'creators', 'saved'])
+    void queryClient.invalidateQueries({ queryKey: ['subscriber', key] });
 }
 
 export function useMemberships() {
@@ -199,6 +205,8 @@ export function usePlanMutation() {
       savePlan(input.draft, input.planId),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: subscriptionKeys.managedPlans });
+      void client.invalidateQueries({ queryKey: usageKeys.publicPlans });
+      void client.invalidateQueries({ queryKey: ['subscriber', 'creators'] });
       void client.invalidateQueries({ queryKey: subscriptionKeys.plans });
     },
   });
@@ -208,7 +216,11 @@ export function usePlanDeleteMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: deletePlan,
-    onSuccess: () => void client.invalidateQueries({ queryKey: subscriptionKeys.managedPlans }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: subscriptionKeys.managedPlans });
+      void client.invalidateQueries({ queryKey: usageKeys.publicPlans });
+      void client.invalidateQueries({ queryKey: ['subscriber', 'creators'] });
+    },
   });
 }
 

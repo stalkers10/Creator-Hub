@@ -23,16 +23,32 @@ function escapeHtml(value: string): string {
 
 /** Sends a reset email through Brevo. Never logs recipient addresses or reset tokens. */
 export async function sendPasswordResetEmail(recipient: string, token: string): Promise<void> {
+  const resetUrl = new URL(env.PASSWORD_RESET_URL);
+  resetUrl.searchParams.set('token', token);
+  const link = resetUrl.toString();
+  return sendEmail(
+    recipient,
+    'Reset your CreatorHub password',
+    `<h1>Reset your CreatorHub password</h1><p>We received a request to reset your password.</p><p><a href="${escapeHtml(link)}">Choose a new password</a></p><p>This link expires in 30 minutes. If you did not request this, you can ignore this email.</p>`,
+    `We received a request to reset your CreatorHub password. Open this link to choose a new password: ${link}\n\nThis link expires in 30 minutes. If you did not request this, you can ignore this email.`,
+  );
+}
+
+export function sendVerificationEmail(recipient: string, code: string) {
+  const message = `Your CreatorHub verification code is ${code}. It expires in 10 minutes.`;
+  return sendEmail(recipient, 'Verify your CreatorHub email', `<p>${message}</p>`, message);
+}
+async function sendEmail(
+  recipient: string,
+  subject: string,
+  htmlContent: string,
+  textContent: string,
+) {
   const { BREVO_API_KEY, BREVO_SENDER_EMAIL, BREVO_SENDER_NAME } = env;
   if (!BREVO_API_KEY || !BREVO_SENDER_EMAIL || !BREVO_SENDER_NAME) {
     throw new EmailDeliveryError('not_configured');
   }
 
-  const resetUrl = new URL(env.PASSWORD_RESET_URL);
-  resetUrl.searchParams.set('token', token);
-  const link = resetUrl.toString();
-  const safeLink = escapeHtml(link);
-  const safeExpiry = '30 minutes';
   const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
@@ -43,9 +59,9 @@ export async function sendPasswordResetEmail(recipient: string, token: string): 
     body: JSON.stringify({
       sender: { name: BREVO_SENDER_NAME, email: BREVO_SENDER_EMAIL },
       to: [{ email: recipient }],
-      subject: 'Reset your CreatorHub password',
-      htmlContent: `<h1>Reset your CreatorHub password</h1><p>We received a request to reset your password.</p><p><a href="${safeLink}">Choose a new password</a></p><p>This link expires in ${safeExpiry}. If you did not request this, you can ignore this email.</p>`,
-      textContent: `We received a request to reset your CreatorHub password. Open this link to choose a new password: ${link}\n\nThis link expires in ${safeExpiry}. If you did not request this, you can ignore this email.`,
+      subject,
+      htmlContent,
+      textContent,
     }),
     signal: AbortSignal.timeout(10_000),
   }).catch(() => {

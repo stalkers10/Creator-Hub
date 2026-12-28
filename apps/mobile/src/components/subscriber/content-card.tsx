@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
@@ -15,10 +15,15 @@ import { relativeTime } from '@/features/subscriber/format';
 import type { SubscriberPost } from '@/features/subscriber/types';
 import { colors } from '@/theme/colors';
 
-export function ContentCard({ post }: { post: SubscriberPost }) {
+export function ContentCard({ post, detail = false }: { post: SubscriberPost; detail?: boolean }) {
   const [liked, setLiked] = useState(post.isLiked);
   const [saved, setSaved] = useState(post.isSaved);
   const [likes, setLikes] = useState(post.likeCount);
+  useEffect(() => {
+    setLiked(post.isLiked);
+    setSaved(post.isSaved);
+    setLikes(post.likeCount);
+  }, [post.isLiked, post.isSaved, post.likeCount]);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [reporting, setReporting] = useState(false);
@@ -110,9 +115,10 @@ export function ContentCard({ post }: { post: SubscriberPost }) {
       <Link href={{ pathname: '/(subscriber)/content/[id]', params: { id: post.id } }} asChild>
         <Pressable
           accessibilityRole="link"
+          disabled={detail}
           accessibilityLabel={`Open post by ${post.creator.displayName}`}
         >
-          {imageUrl ? (
+          {imageUrl && !(detail && post.type === 'video') ? (
             <View style={styles.mediaWrap}>
               {post.media[0]?.mediaType === 'video' ? (
                 <View style={styles.videoSurface}>

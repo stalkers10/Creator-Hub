@@ -14,6 +14,7 @@ export async function toggleLike(
     `/posts/${encodeURIComponent(postId)}/like`,
     { method: 'POST' },
   );
+  void queryClient.invalidateQueries({ queryKey: feedKeys.all });
   void queryClient.invalidateQueries({ queryKey: contentKeys.detail(postId) });
   return result;
 }
@@ -24,6 +25,7 @@ export async function toggleSave(postId: string): Promise<{ saved: boolean } | v
     method: 'POST',
   });
   await Promise.all([
+    queryClient.invalidateQueries({ queryKey: feedKeys.all }),
     queryClient.invalidateQueries({ queryKey: profileKeys.saved }),
     queryClient.invalidateQueries({ queryKey: contentKeys.detail(postId) }),
   ]);

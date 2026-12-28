@@ -72,6 +72,7 @@ export default function RegisterScreen() {
 
   return (
     <Screen>
+      <Button label="Back" variant="text" onPress={() => router.replace('/(auth)/account-type')} />
       <View style={styles.header}>
         <Heading>Create your account</Heading>
         <Body>Join CreatorHub as a {roleLabel}.</Body>

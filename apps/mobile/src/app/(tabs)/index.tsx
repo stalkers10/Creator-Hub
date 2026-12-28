@@ -1,6 +1,6 @@
-import { useRouter, useSegments } from 'expo-router';
+import { useRouter, useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { Avatar } from '@/components/subscriber/avatar';
@@ -26,8 +26,12 @@ const HEARTBEAT_INTERVAL_SECONDS = 15;
 
 export default function HomeScreen() {
   const router = useRouter();
-  const segments = useSegments();
-  const isFocused = segments[0] === '(tabs)' && segments[1] === undefined;
+  const focused = useIsFocused();
+  const [active, setActive] = useState(AppState.currentState !== 'background');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
+    return () => sub.remove();
+  }, []);
   const auth = useAuthenticationState();
   const [filter, setFilter] = useState<HomeFilter>('for-you');
   const user = useProfile(auth.status === 'authenticated');
@@ -48,149 +52,196 @@ export default function HomeScreen() {
     void registerDevice().catch(() => undefined);
   }, []);
 
+  const refreshQuota = quotaQuery.refetch;
+  const refreshFeed = feed.refetch;
+  const [syncError, setSyncError] = useState(false);
   useEffect(() => {
-    if (latestFeedQuota) updateQuota(latestFeedQuota);
-  }, [latestFeedQuota, updateQuota]);
-
-  useEffect(() => {
-    if (!isFocused || quota?.unlimited || quotaBlocked) return;
-
-    const timer = setInterval(() => {
-      if (AppState.currentState !== 'active') return;
-      void sendUsageHeartbeat(HEARTBEAT_INTERVAL_SECONDS)
-        .then((nextQuota) => {
-          updateQuota(nextQuota);
-          if (!nextQuota.unlimited && nextQuota.remainingSeconds === 0) {
-            router.push({
-              pathname: '/paywall',
-              params: nextQuota.resetsAt ? { resetsAt: nextQuota.resetsAt } : {},
-            });
-          }
-        })
-        .catch((err) => {
-          if (err instanceof ApiError && err.code === 'QUOTA_EXHAUSTED') {
-            const details = err.details as { resetsAt?: string } | undefined;
-            router.push({
-              pathname: '/paywall',
-              params: details?.resetsAt ? { resetsAt: details.resetsAt } : {},
-            });
-          }
-        });
-    }, HEARTBEAT_INTERVAL_SECONDS * 1000);
-
-    return () => clearInterval(timer);
-  }, [isFocused, quota?.unlimited, quotaBlocked, router, updateQuota]);
-
+    if (!focused || !active) return;
+    setSyncError(false);
+    let stopped = false;
+    let busy = false;
+    async function sync() {
+      if (busy || stopped) return;
+      busy = true;
+      try {
+        const next = await sendUsageHeartbeat(HEARTBEAT_INTERVAL_SECONDS);
+        if (stopped) return;
+        setSyncError(false);
+        updateQuota(next);
+        if (next.remainingSeconds === 0) router.push('/paywall');
+      } catch {
+        if (!stopped) setSyncError(true);
+      } finally {
+        busy = false;
+      }
+    }
+    if (quotaBlocked || quota?.unlimited || feed.isError) {
+      const check = async () => {
+        const result = await refreshQuota();
+        if (!stopped && result.data && result.data.remainingSeconds !== 0 && quotaBlocked)
+          void refreshFeed();
+      };
+      void check();
+      const interval = setInterval(check, 30000);
+      return () => {
+        stopped = true;
+        clearInterval(interval);
+      };
+    }
+    // Reopen the server session after returning from another screen or background.
+    void refreshFeed();
+    void refreshQuota();
+    const timer = setInterval(sync, HEARTBEAT_INTERVAL_SECONDS * 1000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [
+    focused,
+    active,
+    quotaBlocked,
+    feed.isError,
+    quota?.unlimited,
+    refreshQuota,
+    refreshFeed,
+    router,
+    updateQuota,
+  ]);
   const quotaBannerWarning = Boolean(quota && !quota.unlimited && quota.warning);
 
   return (
-    <Screen>
-      <View style={styles.top}>
-        <View style={styles.greeting}>
-          <Text style={styles.eyebrow}>CREATORHUB</Text>
-          <Text style={styles.title}>
-            Good to see you{user.data?.name ? `, ${user.data.name.split(' ')[0]}` : ''}
-          </Text>
-        </View>
-        <Avatar name={user.data?.name ?? 'Visitor'} uri={user.data?.profilePicture} size={44} />
-      </View>
-      <DemoBadge />
-
-      {quota && !quota.unlimited ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({
-              pathname: '/paywall',
-              params: quota.resetsAt ? { resetsAt: quota.resetsAt } : {},
-            })
-          }
-          style={[styles.quotaBar, quotaBannerWarning && styles.quotaBarWarning]}
-        >
-          <Text style={[styles.quotaText, quotaBannerWarning && styles.quotaTextWarning]}>
-            {quotaBannerWarning
-              ? `Low free time: ${formatRemainingTime(quota.remainingSeconds)} left today`
-              : `${formatRemainingTime(quota.remainingSeconds)} free viewing left today`}
-          </Text>
-          <Text style={[styles.quotaAction, quotaBannerWarning && styles.quotaTextWarning]}>
-            Go unlimited →
-          </Text>
-        </Pressable>
-      ) : null}
-
-      <View style={styles.filterRow}>
-        <Button
-          label="For You"
-          variant={filter === 'for-you' ? 'primary' : 'secondary'}
-          onPress={() => setFilter('for-you')}
-          style={styles.filterButton}
-        />
-        <Button
-          label="Following"
-          variant={filter === 'following' ? 'primary' : 'secondary'}
-          onPress={() => setFilter('following')}
-          style={styles.filterButton}
-        />
-      </View>
-
-      {quotaBlocked ? (
-        <EmptyState
-          title="Free daily viewing time used up"
-          message="Subscribe to any creator plan for unlimited access, or wait until your daily quota resets."
-          actionLabel="View plans"
-          onAction={() =>
-            router.push({
-              pathname: '/paywall',
-              params: quota?.resetsAt ? { resetsAt: quota.resetsAt } : {},
-            })
-          }
-        />
-      ) : feed.isLoading ? (
-        <LoadingState label="Finding something for you" />
-      ) : feed.isError ? (
-        <ErrorState message={feed.error.message} onRetry={() => void feed.refetch()} />
-      ) : feed.data ? (
-        <>
-          {stories.length ? (
-            <>
-              <View style={styles.sectionHead}>
-                <Text style={styles.sectionTitle}>Creator stories</Text>
-                <Text style={styles.sectionAside}>Today</Text>
+    <Screen scroll={false}>
+      <FlatList
+        style={{ flex: 1 }}
+        contentContainerStyle={{ gap: 22 }}
+        data={quotaBlocked || feed.isError || syncError ? [] : posts}
+        keyExtractor={(p) => p.id}
+        renderItem={({ item }) => <ContentCard post={item} />}
+        onRefresh={() => {
+          void refreshFeed();
+          void refreshQuota();
+        }}
+        refreshing={feed.isRefetching}
+        ListHeaderComponent={
+          <View style={{ gap: 22 }}>
+            <View style={styles.top}>
+              <View style={styles.greeting}>
+                <Text style={styles.eyebrow}>CREATORHUB</Text>
+                <Text style={styles.title}>
+                  Good to see you{user.data?.name ? `, ${user.data.name.split(' ')[0]}` : ''}
+                </Text>
               </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.stories}
+              <Avatar
+                name={user.data?.name ?? 'Visitor'}
+                uri={user.data?.profilePicture}
+                size={44}
+              />
+            </View>
+            <DemoBadge />
+
+            {quota && !quota.unlimited ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  router.push({
+                    pathname: '/paywall',
+                    params: quota.resetsAt ? { resetsAt: quota.resetsAt } : {},
+                  })
+                }
+                style={[styles.quotaBar, quotaBannerWarning && styles.quotaBarWarning]}
               >
-                {stories.map((story) => (
-                  <StoryAvatar key={story.id} story={story} />
-                ))}
-              </ScrollView>
-            </>
-          ) : null}
-          <View style={styles.sectionHead}>
-            <Text style={styles.sectionTitle}>
-              {filter === 'for-you' ? 'Made for you' : 'From your creators'}
-            </Text>
+                <Text style={[styles.quotaText, quotaBannerWarning && styles.quotaTextWarning]}>
+                  {quotaBannerWarning
+                    ? `Low free time: ${formatRemainingTime(quota.remainingSeconds)} left today`
+                    : `${formatRemainingTime(quota.remainingSeconds)} free viewing left today`}
+                </Text>
+                <Text style={[styles.quotaAction, quotaBannerWarning && styles.quotaTextWarning]}>
+                  Go unlimited →
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <View style={styles.filterRow}>
+              <Button
+                label="For You"
+                variant={filter === 'for-you' ? 'primary' : 'secondary'}
+                onPress={() => setFilter('for-you')}
+                style={styles.filterButton}
+              />
+              <Button
+                label="Following"
+                variant={filter === 'following' ? 'primary' : 'secondary'}
+                onPress={() => setFilter('following')}
+                style={styles.filterButton}
+              />
+            </View>
+
+            {syncError ? (
+              <ErrorState
+                message="Could not sync viewing time. Check your connection."
+                onRetry={() => {
+                  setSyncError(false);
+                  void refreshFeed();
+                }}
+              />
+            ) : quotaBlocked ? (
+              <EmptyState
+                title="Free daily viewing time used up"
+                message="Subscribe to any creator plan for unlimited access, or wait until your daily quota resets."
+                actionLabel="View plans"
+                onAction={() =>
+                  router.push({
+                    pathname: '/paywall',
+                    params: quota?.resetsAt ? { resetsAt: quota.resetsAt } : {},
+                  })
+                }
+              />
+            ) : feed.isLoading ? (
+              <LoadingState label="Finding something for you" />
+            ) : feed.isError ? (
+              <ErrorState message={feed.error.message} onRetry={() => void feed.refetch()} />
+            ) : feed.data ? (
+              <>
+                {stories.length ? (
+                  <>
+                    <View style={styles.sectionHead}>
+                      <Text style={styles.sectionTitle}>Creator stories</Text>
+                      <Text style={styles.sectionAside}>Today</Text>
+                    </View>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.stories}
+                    >
+                      {stories.map((story) => (
+                        <StoryAvatar key={story.id} story={story} />
+                      ))}
+                    </ScrollView>
+                  </>
+                ) : null}
+                <View style={styles.sectionHead}>
+                  <Text style={styles.sectionTitle}>
+                    {filter === 'for-you' ? 'Made for you' : 'From your creators'}
+                  </Text>
+                </View>
+                {!posts.length ? (
+                  <EmptyState title="No posts yet" message="Discover creators to see more posts." />
+                ) : null}
+              </>
+            ) : null}
           </View>
-          {posts.length ? (
-            posts.map((post) => <ContentCard key={post.id} post={post} />)
-          ) : (
-            <EmptyState
-              title="No posts yet"
-              message="Follow a few creators and their latest work will show up here."
-            />
-          )}
-          {feed.hasNextPage ? (
+        }
+        ListFooterComponent={
+          !quotaBlocked && !syncError && feed.hasNextPage ? (
             <Button
               label="Load more posts"
               variant="secondary"
               loading={feed.isFetchingNextPage}
               onPress={() => void feed.fetchNextPage()}
             />
-          ) : null}
-        </>
-      ) : null}
+          ) : undefined
+        }
+      />
     </Screen>
   );
 }

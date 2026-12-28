@@ -37,6 +37,7 @@ export async function getFeed(filter: HomeFilter, cursor?: string): Promise<Feed
 export function useFeed(filter: HomeFilter) {
   return useInfiniteQuery({
     queryKey: feedKeys.list(filter),
+    refetchOnMount: false,
     queryFn: ({ pageParam }) => getFeed(filter, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,

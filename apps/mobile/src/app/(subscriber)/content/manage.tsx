@@ -12,6 +12,13 @@ import { colors } from '@/theme/colors';
 
 export default function ManagePostsScreen() {
   const router = useRouter();
+  const back = (
+    <Button
+      label="Back"
+      variant="text"
+      onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'))}
+    />
+  );
   const posts = useMyPosts();
   const remove = useDeletePostMutation();
   const items = posts.data?.pages.flatMap((page) => page.posts) ?? [];
@@ -24,17 +31,20 @@ export default function ManagePostsScreen() {
   if (posts.isLoading)
     return (
       <Screen>
+        {back}
         <LoadingState label="Loading your posts" />
       </Screen>
     );
   if (posts.isError)
     return (
       <Screen>
+        {back}
         <ErrorState message={posts.error.message} onRetry={() => void posts.refetch()} />
       </Screen>
     );
   return (
     <Screen>
+      {back}
       <View style={styles.heading}>
         <Heading>My posts</Heading>
         <Body>Manage the content published to your creator page.</Body>

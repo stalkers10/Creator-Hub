@@ -78,6 +78,13 @@
       "when": 1796286733240,
       "tag": "0010_stale_trauma",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798420592316,
+      "tag": "0011_verify_email",
+      "breakpoints": true
     }
   ]
 }

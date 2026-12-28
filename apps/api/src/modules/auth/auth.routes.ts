@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { verificationRoutes } from './verification.routes';
 import { validate } from '../../middleware/validate';
 import {
   passwordResetAttemptRateLimit,
@@ -15,6 +16,7 @@ import {
 
 export const authRoutes: Router = Router();
 
+authRoutes.use('/verification', verificationRoutes);
 authRoutes.post('/register', validate({ body: registerSchema }), controller.register);
 authRoutes.post('/login', validate({ body: loginSchema }), controller.login);
 authRoutes.post('/logout', controller.logout);

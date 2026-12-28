@@ -1,9 +1,10 @@
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { Avatar } from '@/components/subscriber/avatar';
+import { PostVideo } from '@/components/subscriber/post-video';
 import { ContentCard } from '@/components/subscriber/content-card';
 import { DemoBadge, EmptyState, ErrorState, LoadingState } from '@/components/subscriber/states';
 import { Button } from '@/components/ui/button';
@@ -60,6 +61,7 @@ export default function ContentDetailScreen() {
   if (query.isError || !query.data)
     return (
       <Screen>
+        <Button label="Home" onPress={() => router.replace('/(tabs)')} />
         <ErrorState
           message={query.error?.message ?? 'Post unavailable.'}
           onRetry={() => void query.refetch()}
@@ -72,15 +74,16 @@ export default function ContentDetailScreen() {
 
   return (
     <Screen>
-      <Button label="Back" variant="text" onPress={() => router.back()} style={styles.back} />
+      <Button
+        label="Back"
+        variant="text"
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+        style={styles.back}
+      />
       <DemoBadge />
-      <ContentCard post={post} />
+      <ContentCard post={post} detail />
       {!locked && post.media[0]?.mediaType === 'video' ? (
-        <Button
-          label="Play video"
-          variant="secondary"
-          onPress={() => void Linking.openURL(post.media[0]!.url)}
-        />
+        <PostVideo url={post.media[0].url} />
       ) : null}
       {locked ? (
         <View style={styles.locked}>

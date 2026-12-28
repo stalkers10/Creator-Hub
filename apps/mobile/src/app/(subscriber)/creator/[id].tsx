@@ -63,7 +63,7 @@ export default function CreatorProfileScreen() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Go back"
-        onPress={() => router.back()}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
         style={styles.back}
       >
         <Text style={styles.backText}>‹ Back</Text>
@@ -115,6 +115,12 @@ export default function CreatorProfileScreen() {
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
         </Text>
+      ) : null}
+      {!auth.data ? (
+        <Button
+          label="Sign in to follow or subscribe"
+          onPress={() => router.push('/(auth)/login')}
+        />
       ) : null}
       <Text style={styles.section}>Membership</Text>
       {plans.length ? (

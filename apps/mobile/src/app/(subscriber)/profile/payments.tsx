@@ -21,7 +21,7 @@ export default function PaymentHistoryScreen() {
     setFeedback('');
     try {
       const sub = await verify.mutateAsync(paymentId);
-      setFeedback(`Payment checked — membership status: ${sub.status}`);
+      setFeedback(`Payment status: ${sub.status}`);
     } catch (cause) {
       setFeedback(cause instanceof ApiError ? cause.message : 'Could not verify payment.');
     }

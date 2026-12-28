@@ -20,9 +20,16 @@ function createDeviceId(): string {
 /**
  * Returns the identifier of this device, creating it on first launch.
  * The backend uses it to track the free daily viewing time of visitors
- * (see spec FR16). TODO: register it with POST /devices/register.
+ * (see spec FR16). Concurrent startup requests must share one identifier.
  */
-export async function getOrCreateDeviceId(): Promise<string> {
+let device: Promise<string> | undefined;
+export function getOrCreateDeviceId() {
+  return (device ??= loadDevice().catch((error) => {
+    device = undefined;
+    throw error;
+  }));
+}
+async function loadDevice(): Promise<string> {
   const existing = await secureStorage.getDeviceId();
   if (existing) return existing;
   const id = createDeviceId();

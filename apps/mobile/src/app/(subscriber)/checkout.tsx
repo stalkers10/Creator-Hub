@@ -35,6 +35,7 @@ export default function CheckoutScreen() {
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
   const [verifiedStatus, setVerifiedStatus] = useState<string>('');
   if (creatorQuery.isLoading)
     return (
@@ -45,6 +46,10 @@ export default function CheckoutScreen() {
   if (creatorQuery.isError || !creatorQuery.data)
     return (
       <Screen>
+        <Button
+          label="Back"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+        />
         <ErrorState
           message={creatorQuery.error?.message ?? 'Membership details unavailable.'}
           onRetry={() => void creatorQuery.refetch()}
@@ -65,17 +70,23 @@ export default function CheckoutScreen() {
   const selectedPlan = plan;
 
   async function confirm() {
-    if (!phone.trim()) return setError('Enter the mobile money phone number.');
+    if (selectedPlan.currency === 'USD') return setError('Mobile money requires an XAF plan.');
+    if (!/^\+?\d{9,15}$/.test(phone.replace(/[ ()-]/g, '')))
+      return setError('Enter the mobile money phone number.');
     setError('');
     setVerifiedStatus('');
     try {
       const result = await checkout.mutateAsync({
         planId: selectedPlan.id,
         operator,
-        phoneNumber: phone.trim(),
+        phoneNumber: phone.replace(/[ ()-]/g, ''),
       });
       setPaymentId(result.paymentId);
-      setPending(true);
+      setPending(!result.providerUnavailable);
+      if (result.providerUnavailable)
+        setError(
+          'Mobile money is unavailable. Your membership is pending, but no payment was requested. Try again later.',
+        );
     } catch (cause) {
       setError(
         cause instanceof ApiError
@@ -90,13 +101,18 @@ export default function CheckoutScreen() {
     setError('');
     try {
       const sub = await verify.mutateAsync(paymentId);
-      if (sub.status === 'active')
+      setConfirmed(sub.status === 'success');
+      if (sub.status === 'success')
         setVerifiedStatus('Payment confirmed! Your membership is now active.');
-      else if (sub.status === 'failed')
+      else if (sub.status === 'failed') {
+        setPending(false);
+        setPaymentId(null);
         setVerifiedStatus('Payment failed or was declined. Please try again.');
-      else setVerifiedStatus('Payment is still pending approval on your phone.');
+      } else setVerifiedStatus('Payment is still pending approval on your phone.');
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : 'Could not verify payment status.');
+      setVerifiedStatus(
+        cause instanceof Error ? cause.message : 'Could not verify payment status.',
+      );
     }
   }
 
@@ -174,7 +190,9 @@ export default function CheckoutScreen() {
           </Text>
         </View>
       )}
-      {pending ? (
+      {confirmed ? (
+        <Button label="Return to feed" onPress={() => router.replace('/(tabs)')} />
+      ) : pending ? (
         <>
           {paymentId ? (
             <Button
@@ -192,6 +210,7 @@ export default function CheckoutScreen() {
       ) : (
         <Button
           label={`Continue · ${formatPlanPrice(plan.price ?? plan.priceXaf, plan.currency)}`}
+          accessibilityHint="Start a mobile money payment"
           loading={checkout.isPending}
           onPress={confirm}
         />

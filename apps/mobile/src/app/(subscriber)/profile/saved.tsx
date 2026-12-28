@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text } from 'react-native';
 
+import { Button } from '@/components/ui/button';
 import { ContentCard } from '@/components/subscriber/content-card';
 import { DemoBadge, EmptyState, ErrorState, LoadingState } from '@/components/subscriber/states';
 import { Screen } from '@/components/ui/screen';
@@ -12,6 +13,11 @@ export default function SavedContentScreen() {
   const saved = useSavedPosts();
   return (
     <Screen>
+      <Button
+        label="Back"
+        variant="text"
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'))}
+      />
       <Text style={styles.title}>Saved content</Text>
       <DemoBadge />
       {saved.isLoading ? (

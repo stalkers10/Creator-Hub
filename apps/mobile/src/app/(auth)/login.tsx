@@ -23,8 +23,8 @@ export default function LoginScreen() {
     if (!password) return setError('Enter your password.');
     setLoading(true);
     try {
-      await login({ email: email.trim().toLowerCase(), password });
-      router.replace('/(tabs)');
+      const result = await login({ email: email.trim().toLowerCase(), password });
+      router.replace(result.user.role === 'admin' ? '/restricted' : '/(tabs)');
     } catch (cause) {
       setError(
         cause instanceof ApiError
@@ -38,6 +38,7 @@ export default function LoginScreen() {
 
   return (
     <Screen>
+      <Button label="Back" variant="text" onPress={() => router.replace('/(auth)')} />
       <View style={styles.header}>
         <Heading>Welcome back</Heading>
         <Body>Sign in to continue to your CreatorHub.</Body>

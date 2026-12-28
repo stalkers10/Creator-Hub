@@ -173,6 +173,8 @@ export function usePostMutation() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: postKeys.mine }),
+        queryClient.invalidateQueries({ queryKey: ['subscriber', 'creators'] }),
+        queryClient.invalidateQueries({ queryKey: ['creator', 'dashboard'] }),
         queryClient.invalidateQueries({ queryKey: postKeys.feed(false) }),
         queryClient.invalidateQueries({ queryKey: postKeys.feed(true) }),
       ]);
@@ -190,6 +192,9 @@ export function useUpdatePostMutation(id: string) {
       );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: postKeys.mine }),
+        queryClient.invalidateQueries({ queryKey: ['subscriber', 'creators'] }),
+        queryClient.invalidateQueries({ queryKey: ['creator', 'dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['subscriber', 'feed'] }),
         queryClient.invalidateQueries({ queryKey: contentKeys.detail(id) }),
       ]);
     },
@@ -203,6 +208,8 @@ export function useDeletePostMutation() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: postKeys.mine }),
+        queryClient.invalidateQueries({ queryKey: ['subscriber', 'creators'] }),
+        queryClient.invalidateQueries({ queryKey: ['creator', 'dashboard'] }),
         queryClient.invalidateQueries({ queryKey: postKeys.feed(false) }),
         queryClient.invalidateQueries({ queryKey: postKeys.feed(true) }),
       ]);

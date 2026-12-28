@@ -24,17 +24,12 @@ export default function RegistrationSuccessScreen() {
       </View>
       <Card>
         <Body style={styles.notice}>
-          Email verification is not enabled by the current service, so your account is not verified
-          by email.
+          You can verify your email now or later in Account settings.
         </Body>
       </Card>
       <Button label="Continue to CreatorHub" onPress={() => router.replace('/(tabs)')} />
       {email ? (
-        <Button
-          label="Email verification details"
-          variant="text"
-          onPress={() => router.push(`/verify-email?email=${encodeURIComponent(email)}`)}
-        />
+        <Button label="Verify email" variant="text" onPress={() => router.push('/verify-email')} />
       ) : null}
     </Screen>
   );

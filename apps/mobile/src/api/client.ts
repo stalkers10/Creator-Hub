@@ -1,5 +1,6 @@
 import type { ApiErrorBody } from '@content-platform/shared';
 
+import { queryClient } from '@/lib/query-client';
 import { API_URL } from '@/lib/config';
 import { getOrCreateDeviceId } from '@/lib/device-id';
 import { secureStorage } from '@/lib/secure-storage';
@@ -42,10 +43,13 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     );
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
       method: options.method ?? 'GET',
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
         'X-Device-Id': deviceId,
@@ -59,13 +63,24 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       'NETWORK_ERROR',
       'Could not reach CreatorHub. Check that the API is running and that this device can reach your computer.',
     );
+  } finally {
+    clearTimeout(timeout);
   }
 
   if (response.status === 204) return undefined as T;
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 401) await secureStorage.clearAccessToken();
+    if (
+      response.status === 401 &&
+      token &&
+      !path.startsWith('/auth/login') &&
+      token === (await secureStorage.getAccessToken())
+    ) {
+      await secureStorage.clearAccessToken();
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+      queryClient.setQueryData(['auth', 'me'], null);
+    }
     const error = (data as ApiErrorBody | null)?.error;
     throw new ApiError(
       response.status,
@@ -74,5 +89,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       error?.details,
     );
   }
+  if (data === null)
+    throw new ApiError(502, 'INVALID_RESPONSE', 'The server did not return a valid response.');
   return data as T;
 }

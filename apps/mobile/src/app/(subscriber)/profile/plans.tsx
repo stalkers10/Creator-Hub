@@ -58,6 +58,11 @@ export default function CreatorPlansScreen() {
 
   return (
     <Screen>
+      <Button
+        label="Back"
+        variant="text"
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'))}
+      />
       <View style={styles.heading}>
         <Text style={styles.title}>Membership plans</Text>
         <Text style={styles.subtitle}>Create and manage the benefits subscribers can join.</Text>

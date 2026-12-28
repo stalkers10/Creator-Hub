@@ -43,7 +43,7 @@ export default function ProfileScreen() {
   function toggleCreatorMode(enable: boolean) {
     setModeError('');
     creatorMode.mutate(
-      { enable, displayName: profile.data?.name },
+      { enable },
       {
         onError: (cause) =>
           setModeError(

@@ -1,4 +1,14 @@
-import { boolean, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  integer,
+  boolean,
+  index,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 export const userStatus = pgEnum('user_status', ['active', 'suspended', 'banned']);
 export const accountRole = pgEnum('account_role', ['subscriber', 'creator', 'admin']);
@@ -71,3 +81,13 @@ export type UserPreferences = typeof userPreferences.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type CreatorProfile = typeof creatorProfiles.$inferSelect;
 export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
+export const emailVerifications = pgTable('email_verifications', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  digest: text('digest'),
+  attempts: integer('attempts').notNull().default(0),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  verifiedAt: timestamp('verified_at', { withTimezone: true }),
+});

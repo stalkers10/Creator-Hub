@@ -71,13 +71,16 @@ export default function SubscriptionDetailScreen() {
     );
   }
   async function renew() {
-    if (!phone.trim()) return setRenewalMessage('Enter the mobile money number.');
+    if (membership.plan.currency === 'USD')
+      return setRenewalMessage('Mobile money requires an XAF plan.');
+    if (!/^\+?\d{9,15}$/.test(phone.replace(/[ ()-]/g, '')))
+      return setRenewalMessage('Enter the mobile money number.');
     setRenewalMessage('');
     try {
       const result = await renewal.mutateAsync({
         subscriptionId: membership.id,
         operator,
-        phoneNumber: phone,
+        phoneNumber: phone.replace(/[ ()-]/g, ''),
         idempotencyKey: renewalKey,
       });
       setRenewalPaymentId(result.paymentId);
@@ -95,10 +98,11 @@ export default function SubscriptionDetailScreen() {
     if (!renewalPaymentId) return;
     try {
       const updated = await verify.mutateAsync(renewalPaymentId);
+      if (updated.status !== 'pending') setRenewalPaymentId(null);
       setRenewalMessage(
-        updated.status === 'active'
-          ? `Confirmed! Membership active until ${formatDate(updated.endDate)}.`
-          : `Current membership status: ${updated.status}`,
+        updated.status === 'success'
+          ? `Confirmed! Membership active until ${formatDate(updated.membership.endDate)}.`
+          : `Renewal payment: ${updated.status}`,
       );
     } catch (cause) {
       setRenewalMessage(
@@ -195,6 +199,7 @@ export default function SubscriptionDetailScreen() {
               ) : null}
               <Button
                 label="Start renewal payment"
+                disabled={!!renewalPaymentId}
                 loading={renewal.isPending}
                 onPress={() => void renew()}
               />

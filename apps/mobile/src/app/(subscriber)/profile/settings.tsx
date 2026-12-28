@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
@@ -18,6 +19,7 @@ import {
 import { colors } from '@/theme/colors';
 
 export default function AccountSettingsScreen() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const profile = useProfile();
   const [currentPassword, setCurrentPassword] = useState('');
@@ -73,10 +75,20 @@ export default function AccountSettingsScreen() {
 
   return (
     <Screen>
+      <Button
+        label="Back"
+        variant="text"
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'))}
+      />
       <View style={styles.header}>
         <Heading>Account settings</Heading>
         <Body>Manage your account details and security.</Body>
       </View>
+      <Button
+        label="Verify email"
+        variant="secondary"
+        onPress={() => router.push('/verify-email')}
+      />
       <Card style={styles.card}>
         <View style={styles.account}>
           <Text style={styles.label}>Account type</Text>

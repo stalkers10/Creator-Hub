@@ -11,7 +11,12 @@ export default function AccountTypeScreen() {
   const router = useRouter();
   return (
     <Screen>
-      <Button label="Back" variant="text" onPress={() => router.back()} style={styles.back} />
+      <Button
+        label="Back"
+        variant="text"
+        onPress={() => router.replace('/(auth)')}
+        style={styles.back}
+      />
       <View style={styles.intro}>
         <Text style={styles.step}>STEP 1 OF 2</Text>
         <Heading>How will you use CreatorHub?</Heading>

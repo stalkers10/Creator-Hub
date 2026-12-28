@@ -36,6 +36,9 @@ export default function PaywallScreen() {
 
   return (
     <Screen>
+      {auth.user?.role === 'creator' ? (
+        <Body>Switch to subscriber mode in Profile to purchase a plan.</Body>
+      ) : null}
       <Button label="Close" variant="text" onPress={() => router.back()} style={styles.back} />
       <View style={styles.hero}>
         <View style={styles.badge}>
@@ -89,7 +92,7 @@ export default function PaywallScreen() {
                 ))}
               </View>
             ) : null}
-            {!isVisitor && plan.creatorId ? (
+            {auth.user?.role === 'subscriber' && plan.creatorId ? (
               <Button
                 label="Subscribe with Mobile Money"
                 onPress={() =>

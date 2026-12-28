@@ -3,7 +3,7 @@ import { useRouter, useSegments } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuthenticationState } from './auth.service';
-import { useVisitorMode } from './visitor-mode';
+import { setVisitorMode, useVisitorMode } from './visitor-mode';
 import { LoadingIndicator } from '@/components/ui/feedback';
 import { colors } from '@/theme/colors';
 
@@ -16,21 +16,44 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const isPasswordResetRoute = group === '(auth)' && segments[1] === 'reset-password';
   const isAdminAllowedRoute =
     group === 'restricted' ||
+    group === 'verify-email' ||
     (group === '(subscriber)' &&
       ((segments[1] === 'profile' && (segments[2] === 'edit' || segments[2] === 'settings')) ||
         segments[1] === 'admin'));
   const isVisitorAllowedRoute =
     visitorMode &&
-    (group === '(tabs)' ||
+    ((group === '(tabs)' &&
+      (segments[1] === undefined || segments[1] === 'profile' || segments[1] === 'explore')) ||
       group === 'paywall' ||
-      (group === '(subscriber)' && (segments[1] === 'creator' || segments[1] === 'content')));
-  const isEntryRoute = group === undefined;
+      (group === '(subscriber)' &&
+        (segments[1] === 'creator' || (segments[1] === 'content' && segments[2] === '[id]'))));
+  const isPublicLink =
+    group === '(subscriber)' &&
+    (segments[1] === 'creator' || (segments[1] === 'content' && segments[2] === '[id]'));
+  const creatorOnly =
+    (group === '(tabs)' && segments[1] === 'create') ||
+    (group === '(subscriber)' &&
+      ((segments[1] === 'profile' &&
+        ['plans', 'plan-edit', 'dashboard', 'creator-edit'].includes(segments[2] ?? '')) ||
+        (segments[1] === 'content' && segments[2] !== '[id]')));
+  const subscriberOnly =
+    (group === '(tabs)' && segments[1] === 'subscriptions') ||
+    (group === '(subscriber)' && (segments[1] === 'checkout' || segments[1] === 'subscriptions'));
+  const wrongRole =
+    group === 'restricted' ||
+    (group === '(subscriber)' && segments[1] === 'admin') ||
+    (creatorOnly && auth.user?.role !== 'creator') ||
+    (subscriberOnly && auth.user?.role !== 'subscriber');
+  const isEntryRoute = group === undefined || wrongRole;
 
   useEffect(() => {
     if (auth.status === 'loading') return;
     if (auth.status === 'unauthenticated') {
-      if (group !== '(auth)' && group !== 'verify-email' && !isVisitorAllowedRoute)
-        router.replace('/(auth)');
+      if (isPublicLink && !visitorMode) {
+        setVisitorMode(true);
+        return;
+      }
+      if (group !== '(auth)' && !isVisitorAllowedRoute) router.replace('/(auth)');
       return;
     }
     if (auth.user?.role === 'admin') {
@@ -42,6 +65,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     auth,
     group,
     isAdminAllowedRoute,
+    isPublicLink,
+    visitorMode,
     isEntryRoute,
     isPasswordResetRoute,
     isVisitorAllowedRoute,
@@ -50,10 +75,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   const redirecting =
     auth.status === 'loading' ||
-    (auth.status === 'unauthenticated' &&
-      group !== '(auth)' &&
-      group !== 'verify-email' &&
-      !isVisitorAllowedRoute) ||
+    (auth.status === 'unauthenticated' && group !== '(auth)' && !isVisitorAllowedRoute) ||
     (auth.user?.role === 'admin' && !isAdminAllowedRoute && !isPasswordResetRoute) ||
     (auth.user &&
       auth.user.role !== 'admin' &&

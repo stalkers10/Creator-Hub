@@ -14,7 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/api/client';
 import { setVisitorMode } from '@/features/auth/visitor-mode';
 import { secureStorage } from '@/lib/secure-storage';
-import { ApiError } from '@/api/client';
+
 import { queryClient } from '@/lib/query-client';
 
 export const authKeys = { me: ['auth', 'me'] as const };
@@ -23,7 +23,8 @@ export async function login(input: LoginRequest): Promise<AuthResponse> {
   const result = await apiFetch<AuthResponse>('/auth/login', { method: 'POST', body: input });
   await secureStorage.setAccessToken(result.token);
   setVisitorMode(false);
-  queryClient.removeQueries({ queryKey: ['subscriber', 'profile'] });
+  await queryClient.cancelQueries();
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
   queryClient.setQueryData(authKeys.me, result.user);
   return result;
 }
@@ -32,7 +33,8 @@ export async function register(input: RegistrationRequest): Promise<AuthResponse
   const result = await apiFetch<AuthResponse>('/auth/register', { method: 'POST', body: input });
   await secureStorage.setAccessToken(result.token);
   setVisitorMode(false);
-  queryClient.removeQueries({ queryKey: ['subscriber', 'profile'] });
+  await queryClient.cancelQueries();
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
   queryClient.setQueryData(authKeys.me, result.user);
   return result;
 }
@@ -42,18 +44,17 @@ export async function logout(): Promise<void> {
     await apiFetch<void>('/auth/logout', { method: 'POST' });
   } finally {
     await secureStorage.clearAccessToken();
-    queryClient.clear();
+    await queryClient.cancelQueries();
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+    queryClient.setQueryData(authKeys.me, null);
   }
 }
 
-export async function verifyEmail(_email: string, _code: string): Promise<void> {
-  throw new ApiError(501, 'NOT_IMPLEMENTED', 'Email verification is not available yet.');
-}
-
-export async function resendVerificationCode(_email: string): Promise<void> {
-  throw new ApiError(501, 'NOT_IMPLEMENTED', 'Email verification is not available yet.');
-}
-
+type Verification = { verified: boolean };
+export const getVerification = () => apiFetch<Verification>('/auth/verification');
+export const sendCode = () => apiFetch<Verification>('/auth/verification/send', { method: 'POST' });
+export const verifyEmail = (code: string) =>
+  apiFetch<Verification>('/auth/verification/confirm', { method: 'POST', body: { code } });
 export async function forgotPassword(email: string): Promise<void> {
   const body: ForgotPasswordRequest = { email };
   await apiFetch<MessageResponse>('/auth/forgot-password', { method: 'POST', body });
@@ -63,7 +64,9 @@ export async function resetPassword(token: string, password: string): Promise<vo
   const body: ResetPasswordRequest = { token, password };
   await apiFetch<MessageResponse>('/auth/reset-password', { method: 'POST', body });
   await secureStorage.clearAccessToken();
-  queryClient.clear();
+  await queryClient.cancelQueries();
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+  queryClient.setQueryData(authKeys.me, null);
 }
 
 export async function getAuthenticatedUser(): Promise<PublicUser> {
