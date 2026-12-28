@@ -368,33 +368,39 @@ export async function startSubscription(userId: string, planId: string) {
 }
 
 export async function cancelSubscription(userId: string, subscriptionId: string) {
-  const [sub] = await db
-    .select()
-    .from(subscriptions)
-    .where(and(eq(subscriptions.id, subscriptionId), eq(subscriptions.userId, userId)))
-    .limit(1);
-  if (!sub) throw notFound('Subscription not found');
-  if (sub.status === 'pending') {
-    await db
-      .update(subscriptions)
-      .set({ status: 'cancelled', cancelledAt: new Date(), updatedAt: new Date() })
-      .where(eq(subscriptions.id, sub.id));
-  } else if (sub.status === 'active') {
-    if (!sub.endDate || sub.endDate <= new Date()) {
-      await db
+  await db.transaction(async (tx) => {
+    const [sub] = await tx
+      .select()
+      .from(subscriptions)
+      .where(and(eq(subscriptions.id, subscriptionId), eq(subscriptions.userId, userId)))
+      .for('update');
+    if (!sub) throw notFound('Subscription not found');
+    if (sub.status === 'pending') {
+      const [open] = await tx
+        .select({ id: payments.id })
+        .from(payments)
+        .where(and(eq(payments.subscriptionId, subscriptionId), eq(payments.status, 'pending')))
+        .limit(1);
+      if (open) throw conflict('Wait for the outstanding payment before cancelling');
+      await tx
         .update(subscriptions)
-        .set({ status: 'expired', updatedAt: new Date() })
+        .set({ status: 'cancelled', cancelledAt: new Date(), updatedAt: new Date() })
         .where(eq(subscriptions.id, sub.id));
-    } else if (!sub.cancelAtPeriodEnd) {
-      await db
-        .update(subscriptions)
-        .set({ cancelAtPeriodEnd: true, cancelledAt: new Date(), updatedAt: new Date() })
-        .where(eq(subscriptions.id, sub.id));
+    } else if (sub.status === 'active') {
+      if (!sub.endDate || sub.endDate <= new Date()) {
+        await tx
+          .update(subscriptions)
+          .set({ status: 'expired', updatedAt: new Date() })
+          .where(eq(subscriptions.id, sub.id));
+      } else if (!sub.cancelAtPeriodEnd) {
+        await tx
+          .update(subscriptions)
+          .set({ cancelAtPeriodEnd: true, cancelledAt: new Date(), updatedAt: new Date() })
+          .where(eq(subscriptions.id, sub.id));
+      }
     }
-  } else if (sub.status === 'cancelled' || sub.status === 'expired' || sub.status === 'failed') {
-    return formatMembership(sub.id, userId);
-  }
-  return formatMembership(sub.id, userId);
+  });
+  return formatMembership(subscriptionId, userId);
 }
 
 export async function expireSubscriptions(now = new Date()) {
@@ -415,7 +421,10 @@ export type PaymentGateway = {
     idempotencyKey: string;
     isRenewal: boolean;
   }): Promise<{ providerReference: string }>;
-  verify(providerReference: string): Promise<'pending' | 'success' | 'failed'>;
+  verify(
+    providerReference: string,
+    expected: { amount: number; currency: string },
+  ): Promise<'pending' | 'success' | 'failed'>;
 };
 
 /** Fallback adapter used when Campay credentials are not configured. */
@@ -458,90 +467,111 @@ export async function initiatePayment(
   gateway: PaymentGateway = getActivePaymentGateway(),
   isRenewal = false,
 ) {
-  const [prior] = await db
-    .select({ payment: payments })
-    .from(payments)
-    .innerJoin(subscriptions, eq(subscriptions.id, payments.subscriptionId))
-    .where(
-      and(
-        eq(payments.idempotencyKey, input.idempotencyKey),
-        eq(payments.subscriptionId, input.subscriptionId),
-        eq(subscriptions.userId, userId),
-      ),
-    )
-    .limit(1);
-  if (prior) {
-    if (prior.payment.isRenewal !== isRenewal)
-      throw conflict('Idempotency key was already used for a different payment operation');
-    return prior.payment;
-  }
-  const [keyOwner] = await db
-    .select({ id: payments.id })
-    .from(payments)
-    .where(eq(payments.idempotencyKey, input.idempotencyKey))
-    .limit(1);
-  if (keyOwner) throw conflict('Idempotency key is already used for another payment');
-  const [payer] = await db
-    .select({ role: users.role, status: users.status })
-    .from(users)
-    .where(eq(users.id, userId))
-    .limit(1);
-  if (!payer || payer.role !== 'subscriber' || payer.status !== 'active')
-    throw forbidden('An active subscriber account is required');
-  const [row] = await db
-    .select({
-      sub: subscriptions,
-      plan: subscriptionPlans,
-      approvalStatus: creatorProfiles.approvalStatus,
-      creatorStatus: paymentCreatorUsers.status,
-      creatorRole: paymentCreatorUsers.role,
-    })
-    .from(subscriptions)
-    .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, subscriptions.planId))
-    .innerJoin(creatorProfiles, eq(creatorProfiles.id, subscriptions.creatorId))
-    .innerJoin(paymentCreatorUsers, eq(paymentCreatorUsers.id, creatorProfiles.userId))
-    .where(and(eq(subscriptions.id, input.subscriptionId), eq(subscriptions.userId, userId)))
-    .limit(1);
-  if (!row) throw notFound('Subscription not found');
-  if (isRenewal ? !['active', 'expired'].includes(row.sub.status) : row.sub.status !== 'pending')
-    throw conflict(
-      isRenewal
-        ? 'Only active or expired memberships can be renewed'
-        : 'Only pending subscriptions can begin payment',
+  return db.transaction(async (tx) => {
+    // Lock the client key across subscriptions, then serialize attempts per membership.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${input.idempotencyKey}, 1))`,
     );
-  if (
-    row.approvalStatus !== 'approved' ||
-    row.creatorStatus !== 'active' ||
-    row.creatorRole !== 'creator'
-  )
-    throw conflict('Creator is not currently approved for subscriptions');
-  if (!row.plan.isActive) throw conflict('This creator plan is no longer available for payment');
-  const amount = isRenewal ? row.plan.price : (row.sub.planPrice ?? row.plan.price);
-  const currency = isRenewal ? row.plan.currency : (row.sub.planCurrency ?? row.plan.currency);
-  const provider = await gateway.initiate({
-    subscriptionId: row.sub.id,
-    amount,
-    currency,
-    operator: input.operator,
-    phoneNumber: input.phoneNumber,
-    idempotencyKey: input.idempotencyKey,
-    isRenewal,
-  });
-  const [payment] = await db
-    .insert(payments)
-    .values({
+    await tx
+      .select({ id: subscriptions.id })
+      .from(subscriptions)
+      .where(and(eq(subscriptions.id, input.subscriptionId), eq(subscriptions.userId, userId)))
+      .for('update');
+    const [prior] = await tx
+      .select({ payment: payments })
+      .from(payments)
+      .innerJoin(subscriptions, eq(subscriptions.id, payments.subscriptionId))
+      .where(
+        and(
+          eq(payments.idempotencyKey, input.idempotencyKey),
+          eq(payments.subscriptionId, input.subscriptionId),
+          eq(subscriptions.userId, userId),
+        ),
+      )
+      .limit(1);
+    if (prior) {
+      if (
+        prior.payment.isRenewal !== isRenewal ||
+        prior.payment.operator !== input.operator ||
+        prior.payment.phoneNumber !== input.phoneNumber
+      )
+        throw conflict('Idempotency key was already used for a different payment operation');
+      return prior.payment;
+    }
+    const [keyOwner] = await tx
+      .select({ id: payments.id })
+      .from(payments)
+      .where(eq(payments.idempotencyKey, input.idempotencyKey))
+      .limit(1);
+    if (keyOwner) throw conflict('Idempotency key is already used for another payment');
+    const [payer] = await tx
+      .select({ role: users.role, status: users.status })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    if (!payer || payer.role !== 'subscriber' || payer.status !== 'active')
+      throw forbidden('An active subscriber account is required');
+    const [row] = await tx
+      .select({
+        sub: subscriptions,
+        plan: subscriptionPlans,
+        approvalStatus: creatorProfiles.approvalStatus,
+        creatorStatus: paymentCreatorUsers.status,
+        creatorRole: paymentCreatorUsers.role,
+      })
+      .from(subscriptions)
+      .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, subscriptions.planId))
+      .innerJoin(creatorProfiles, eq(creatorProfiles.id, subscriptions.creatorId))
+      .innerJoin(paymentCreatorUsers, eq(paymentCreatorUsers.id, creatorProfiles.userId))
+      .where(and(eq(subscriptions.id, input.subscriptionId), eq(subscriptions.userId, userId)))
+      .limit(1);
+    if (!row) throw notFound('Subscription not found');
+    if (isRenewal ? !['active', 'expired'].includes(row.sub.status) : row.sub.status !== 'pending')
+      throw conflict(
+        isRenewal
+          ? 'Only active or expired memberships can be renewed'
+          : 'Only pending subscriptions can begin payment',
+      );
+    if (
+      row.approvalStatus !== 'approved' ||
+      row.creatorStatus !== 'active' ||
+      row.creatorRole !== 'creator'
+    )
+      throw conflict('Creator is not currently approved for subscriptions');
+    if (!row.plan.isActive) throw conflict('This creator plan is no longer available for payment');
+    const amount = isRenewal ? row.plan.price : (row.sub.planPrice ?? row.plan.price);
+    const currency = isRenewal ? row.plan.currency : (row.sub.planCurrency ?? row.plan.currency);
+    const [open] = await tx
+      .select({ id: payments.id })
+      .from(payments)
+      .where(and(eq(payments.subscriptionId, input.subscriptionId), eq(payments.status, 'pending')))
+      .limit(1);
+    if (open) throw conflict('A payment is already pending for this membership');
+    const provider = await gateway.initiate({
       subscriptionId: row.sub.id,
       amount,
       currency,
       operator: input.operator,
       phoneNumber: input.phoneNumber,
-      providerReference: provider.providerReference,
       idempotencyKey: input.idempotencyKey,
       isRenewal,
-      status: 'pending',
-    })
-    .returning();
-  return payment;
+    });
+    const [payment] = await tx
+      .insert(payments)
+      .values({
+        subscriptionId: row.sub.id,
+        amount,
+        currency,
+        operator: input.operator,
+        phoneNumber: input.phoneNumber,
+        providerReference: provider.providerReference,
+        idempotencyKey: input.idempotencyKey,
+        isRenewal,
+        status: 'pending',
+      })
+      .returning();
+    return payment;
+  });
 }
 
 export async function renewSubscription(
@@ -661,10 +691,10 @@ export async function verifyPayment(
     .where(and(eq(payments.id, paymentId), eq(subscriptions.userId, userId)))
     .limit(1);
   if (!payment) throw notFound('Payment not found');
-  if (payment.payment.status === 'success')
+  if (payment.payment.status !== 'pending')
     return formatMembership(payment.subscription.id, userId);
   if (!payment.payment.providerReference) throw badRequest('Payment has no provider reference');
-  const result = await gateway.verify(payment.payment.providerReference);
+  const result = await gateway.verify(payment.payment.providerReference, payment.payment);
   if (result === 'pending') return formatMembership(payment.subscription.id, userId);
   await finalizePaymentResult(payment.payment, userId, payment.plan, result);
   return formatMembership(payment.subscription.id, userId);

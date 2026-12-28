@@ -1,8 +1,9 @@
 import { Router } from 'express';
-import { and, asc, count, desc, eq, gt, ilike, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
+import { cursorTime, decodeCursor, encodeCursor } from '../../lib/page-cursor';
 import { env } from '../../config/env';
 import { db } from '../../db';
 import {
@@ -48,26 +49,6 @@ const discoveryQuerySchema = z
   })
   .strict();
 
-function decodeCursor(value: string | undefined): { createdAt: Date; id: string } | undefined {
-  if (!value) return undefined;
-  try {
-    const parts = Buffer.from(value, 'base64url').toString().split('|');
-    if (parts.length !== 2) throw new Error();
-    const [date, id] = parts;
-    if (!date || !id) throw new Error();
-    const createdAt = new Date(date);
-    if (!z.string().uuid().safeParse(id).success || !Number.isFinite(createdAt.getTime()))
-      throw new Error();
-    return { createdAt, id };
-  } catch {
-    throw badRequest('Invalid creator page cursor');
-  }
-}
-
-function encodeCursor(createdAt: Date, id: string): string {
-  return Buffer.from(`${createdAt.toISOString()}|${id}`).toString('base64url');
-}
-
 creatorsRoutes.get('/categories', async (_req, res) => {
   const rows = await db
     .selectDistinct({ category: creatorProfiles.category })
@@ -92,10 +73,7 @@ creatorsRoutes.get('/', optionalAuth, async (req, res) => {
   if (query.category) filters.push(eq(creatorProfiles.category, query.category));
   if (cursor)
     filters.push(
-      or(
-        lt(creatorProfiles.createdAt, cursor.createdAt),
-        and(eq(creatorProfiles.createdAt, cursor.createdAt), lt(creatorProfiles.id, cursor.id)),
-      )!,
+      sql`(${creatorProfiles.createdAt},${creatorProfiles.id}) < (${cursor.createdAt}::timestamptz,${cursor.id}::uuid)`,
     );
 
   const rows = await db
@@ -109,7 +87,7 @@ creatorsRoutes.get('/', optionalAuth, async (req, res) => {
       category: creatorProfiles.category,
       followerCount: count(follows.followerId),
       isFollowing: sql<boolean>`${viewerFollows.followerId} IS NOT NULL`,
-      createdAt: creatorProfiles.createdAt,
+      createdAt: cursorTime(creatorProfiles.createdAt),
     })
     .from(creatorProfiles)
     .innerJoin(users, eq(users.id, creatorProfiles.userId))

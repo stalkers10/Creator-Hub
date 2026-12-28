@@ -1,10 +1,13 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from './app';
 import { signToken } from './lib/jwt';
 import { getDatabaseErrorCode } from './middleware/error-handler';
 
+vi.mock('./lib/session', () => ({
+  currentUser: async (id: string) => ({ id, role: 'subscriber' }),
+}));
 const app = createApp();
 
 describe('API base', () => {

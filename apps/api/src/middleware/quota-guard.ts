@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 
 import { quotaExhausted } from '../lib/errors';
-import { computeQuotaStatus } from '../modules/usage/usage.service';
+import { recordHeartbeat } from '../modules/usage/usage.service';
 
 /**
  * FR17 / FR21 — Gate feed requests by daily quota.
@@ -20,13 +20,7 @@ import { computeQuotaStatus } from '../modules/usage/usage.service';
  *  - FR17: server time only — now is created here, never taken from the client.
  */
 export const quotaGuard: RequestHandler = async (req, res, next) => {
-  const now = new Date();
-
-  const status = await computeQuotaStatus({
-    deviceId: req.deviceId,
-    userId: req.user?.id,
-    now,
-  });
+  const status = await recordHeartbeat(undefined, req.deviceId, req.user?.id);
 
   if (status.unlimited) {
     res.locals.quota = status;

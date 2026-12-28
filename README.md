@@ -48,13 +48,13 @@ mobile money through Campay, unlocks unlimited access.
 
 ## Getting started
 
-Requirements: Node.js 22 (`nvm use` reads `.nvmrc`), Docker, Git, and Expo Go on a phone or an Android/iOS emulator.
+Requirements: Node.js 22 (`nvm use` reads `.nvmrc`), Docker with Compose v2 (including `--wait`), Git, and Expo Go on a phone or an Android/iOS emulator.
 
 ```bash
 # 1. Install everything (also builds packages/shared)
 npm install
 
-# 2. Create your local environment files
+# 2. Create missing environment files only. Keep existing secrets.
 cp .env.example .env
 cp apps/api/.env.example apps/api/.env      # set JWT_SECRET to a long random string
 cp apps/mobile/.env.example apps/mobile/.env
@@ -62,11 +62,29 @@ cp apps/mobile/.env.example apps/mobile/.env
 # 3. Start PostgreSQL and create the tables
 npm run db:up
 npm run db:migrate
+npm run db:seed    # optional demo creator, monthly plan and two posts
 
 # 4. Start the API (http://localhost:4000/health) and the app, in two terminals
 npm run dev:api
 npm run dev:mobile
 ```
+
+The optional seed command uses `apps/api/.env` and expects `NODE_ENV=development`.
+If you are upgrading from the earlier password-reset migration, the upgrade keeps the newest
+reset request per user and invalidates older requests.
+
+The local database listens on `127.0.0.1:5433` so it can run alongside a Windows PostgreSQL
+service on port 5432. The container still uses 5432 internally. Only the API connects to PostgreSQL.
+
+If migration fails after pulling changes, check the following from the repository root.
+
+- Set `POSTGRES_PORT=5433` in the root `.env`. In `apps/api/.env`, use the same port and the
+  database name, user and password configured for the Docker volume. With the example settings,
+  use `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5433/content_platform`.
+- Run `npm run db:up` again and check `docker compose ps` for a healthy database mapped to port
+  5433. Then run `npm run db:migrate` and restart the API.
+- Changing credentials in the root file does not update an existing PostgreSQL volume.
+  Keep the original credentials. Avoid `docker compose down -v` because it deletes local data.
 
 On a real phone, set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to your computer's LAN IP
 (for example `http://192.168.1.20:4000`). The Android emulator uses `http://10.0.2.2:4000`.
@@ -92,11 +110,27 @@ so the API and the app see the change.
 
 ## What is already there
 
-- Working: monorepo, CI, database schema and first migration, API base (errors, validation,
-  authentication middleware), registration, login and `GET /users/me`, mobile navigation with
-  placeholder screens, API client and device id.
-- Everything else answers `501 NOT_IMPLEMENTED` (API) or shows a "To implement" box (mobile),
-  listing the specification requirements to build.
+The API covers accounts, creator approval, publishing, the feed, usage, creator plans,
+payments, follows, comments, likes, saved posts, reports, notifications and administration.
+The mobile app already has screens for these workflows. Registration requires a role of
+`subscriber` or `creator`. An administrator must approve new creators before they publish.
+
+### Backend checks
+
+- Run `npm run test:integration` with local PostgreSQL running. The configured database user
+  needs permission to create a temporary database. The script migrates it, runs the unit and
+  database suites, and removes only that temporary database. `npm test` skips database suites.
+- Run `npm run db:seed` for local development only. Repeating the command preserves existing
+  records. The demo account has a random password and offers a sample 1,000 XAF monthly plan.
+  This price is test data. No credentials or admin privileges are created for developers.
+- For visitor feed requests send a stable UUID in `X-Device-Id`. Register via
+  `POST /devices/register`, open `GET /feed`, and send `POST /usage/heartbeat` with
+  `{"elapsed": 10}` every 10–15 seconds while viewing. The server measures the interval.
+  Treat `nextCursor` as opaque and stop playback at zero remaining seconds or HTTP 402.
+- Configure Cloudinary for real uploads, Brevo for reset emails and Campay for sandbox
+  collections and signed callbacks. Keep these values in `apps/api/.env`. Use the same
+  idempotency key when retrying a collection. The integration suite uses test doubles for
+  external services and does not verify a live provider account.
 
 ## Work areas
 

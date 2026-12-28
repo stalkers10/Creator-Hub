@@ -20,7 +20,7 @@ const describeWithDatabase = process.env.RUN_PROFILE_DB_TESTS === 'true' ? descr
 const app = createApp();
 
 describe('FR35–FR43 auth & validation checks', () => {
-  it('requires authentication on social routes and admin role on admin routes', async () => {
+  it('requires authentication on social routes', async () => {
     const id = randomUUID();
     expect((await request(app).post(`/posts/${id}/like`)).status).toBe(401);
     expect((await request(app).post(`/posts/${id}/comments`).send({ text: 'hi' })).status).toBe(
@@ -31,8 +31,11 @@ describe('FR35–FR43 auth & validation checks', () => {
       401,
     );
     expect((await request(app).get('/posts/saved')).status).toBe(401);
+  });
+});
 
-    const subscriberToken = signToken({ id: randomUUID(), role: 'subscriber' });
+describeWithDatabase('FR35–FR43 social, reporting, notifications, and admin integration', () => {
+  it('denies administrative access to an existing subscriber', async () => {
     expect(
       (await request(app).get('/admin/reports').set('Authorization', `Bearer ${subscriberToken}`))
         .status,
@@ -49,9 +52,6 @@ describe('FR35–FR43 auth & validation checks', () => {
       ).status,
     ).toBe(403);
   });
-});
-
-describeWithDatabase('FR35–FR43 social, reporting, notifications, and admin integration', () => {
   const creatorUserId = randomUUID();
   const subscriberId = randomUUID();
   const otherSubscriberId = randomUUID();

@@ -1,5 +1,6 @@
-import { and, eq, gt, or, sql } from 'drizzle-orm';
+import { and, eq, gt, lte, or, sql } from 'drizzle-orm';
 
+import { badRequest } from '../../lib/errors';
 import { env } from '../../config/env';
 import { db } from '../../db';
 import { dailyUsage, devices, subscriptions } from '../../db/schema';
@@ -46,40 +47,60 @@ export async function registerDevice(deviceId: string): Promise<void> {
     });
 }
 
-// ---------------------------------------------------------------------------
-// FR15 — Usage heartbeat
-// ---------------------------------------------------------------------------
-
-/**
- * FR15: add elapsed viewing seconds to today's total.
- *
- * Rules:
- *  - Elapsed is capped at USAGE_HEARTBEAT_MAX_GAP_SECONDS (NFR8, anti-abuse).
- *  - Server time is used to determine today's date (FR17).
- *  - If the user is logged in, we upsert both a device row and a user row,
- *    so quota is tracked under both subjects (BR3).
- *
- * SWE applied:
- *  - Single Responsibility: only records time; quota enforcement is in quotaGuard.
- *  - DRY: upsertUsage is a shared private helper used for both device and user rows.
- *  - NFR12 — Configurability: cap comes from env, not hard-coded.
- */
+// Both feed requests and heartbeats advance the server clock. The first event
+// opens a session. A gap longer than the cap starts a new session on feed open.
 export async function recordHeartbeat(
-  input: HeartbeatInput,
+  input: HeartbeatInput | undefined,
   deviceId: string | undefined,
   userId: string | undefined,
 ): Promise<QuotaStatus> {
+  if (!deviceId && !userId) throw badRequest('A valid X-Device-Id or account is required');
   const now = new Date();
   const usageDate = getUsageDateString(now, env.QUOTA_RESET_UTC_OFFSET_MINUTES);
-  const addSeconds = Math.min(input.elapsed, env.USAGE_HEARTBEAT_MAX_GAP_SECONDS);
-
-  if (deviceId) await upsertUsage({ deviceId, usageDate, addSeconds, now });
-  if (userId) await upsertUsage({ userId, usageDate, addSeconds, now });
-
+  const status = await computeQuotaStatus({ deviceId, userId, now });
+  if (status.unlimited) return status;
+  await db.transaction(async (tx) => {
+    if (deviceId) await tx.insert(devices).values({ id: deviceId }).onConflictDoNothing();
+    // Lock subjects in a consistent order before merging the two counters (BR3).
+    async function lockSubject(subject: { deviceId: string } | { userId: string }) {
+      const column = 'deviceId' in subject ? dailyUsage.deviceId : dailyUsage.userId;
+      const id = 'deviceId' in subject ? subject.deviceId : subject.userId;
+      await tx
+        .insert(dailyUsage)
+        .values({ ...subject, usageDate })
+        .onConflictDoNothing({ target: [column, dailyUsage.usageDate] });
+      const [row] = await tx
+        .select()
+        .from(dailyUsage)
+        .where(and(eq(column, id), eq(dailyUsage.usageDate, usageDate)))
+        .for('update');
+      if (!row) throw new Error('Missing usage row');
+      return row;
+    }
+    const device = deviceId ? await lockSubject({ deviceId }) : undefined;
+    const user = userId ? await lockSubject({ userId }) : undefined;
+    const used = Math.max(device?.secondsUsed ?? 0, user?.secondsUsed ?? 0);
+    const last = Math.max(
+      device?.lastHeartbeatAt?.getTime() ?? 0,
+      user?.lastHeartbeatAt?.getTime() ?? 0,
+    );
+    const gap = Math.max(0, Math.floor((now.getTime() - last) / 1000));
+    const cap = env.USAGE_HEARTBEAT_MAX_GAP_SECONDS;
+    const delta = !last || (!input && gap > cap) ? 0 : Math.min(gap, cap);
+    const secondsUsed = Math.min(env.DAILY_FREE_SECONDS, used + delta);
+    // Retain fractional seconds even under frequent or concurrent requests.
+    const lastHeartbeatAt = last && gap <= cap ? new Date(last + delta * 1000) : now;
+    for (const row of [device, user]) {
+      if (row)
+        await tx
+          .update(dailyUsage)
+          .set({ secondsUsed, lastHeartbeatAt })
+          .where(eq(dailyUsage.id, row.id));
+    }
+  });
   return computeQuotaStatus({ deviceId, userId, now });
 }
 
-// ---------------------------------------------------------------------------
 // FR14 — Get today's quota status
 // ---------------------------------------------------------------------------
 
@@ -117,6 +138,7 @@ export async function computeQuotaStatus(params: {
   now: Date;
 }): Promise<QuotaStatus> {
   const { deviceId, userId, now } = params;
+  if (!deviceId && !userId) throw badRequest('A valid X-Device-Id or account is required');
 
   // BR1 / FR21: check for an active (or cancelled-but-not-yet-expired) subscription.
   // FR28: a cancelled subscription retains access until its endDate.
@@ -128,6 +150,7 @@ export async function computeQuotaStatus(params: {
         and(
           eq(subscriptions.userId, userId),
           or(eq(subscriptions.status, 'active'), eq(subscriptions.status, 'cancelled')),
+          lte(subscriptions.startDate, now),
           gt(subscriptions.endDate, now),
         ),
       )
@@ -182,37 +205,4 @@ export async function computeQuotaStatus(params: {
     resetsAt: resetsAt.toISOString(),
     warning: remaining > 0 && remaining <= env.QUOTA_WARNING_SECONDS, // FR18
   };
-}
-
-// ---------------------------------------------------------------------------
-// Private helper
-// ---------------------------------------------------------------------------
-
-async function upsertUsage(params: {
-  deviceId?: string;
-  userId?: string;
-  usageDate: string;
-  addSeconds: number;
-  now: Date;
-}): Promise<void> {
-  const { deviceId, userId, usageDate, addSeconds, now } = params;
-
-  await db
-    .insert(dailyUsage)
-    .values({
-      deviceId: deviceId ?? null,
-      userId: userId ?? null,
-      usageDate,
-      secondsUsed: addSeconds,
-      lastHeartbeatAt: now,
-    })
-    .onConflictDoUpdate({
-      target: deviceId
-        ? [dailyUsage.deviceId, dailyUsage.usageDate]
-        : [dailyUsage.userId, dailyUsage.usageDate],
-      set: {
-        secondsUsed: sql`${dailyUsage.secondsUsed} + ${addSeconds}`,
-        lastHeartbeatAt: now,
-      },
-    });
 }

@@ -28,14 +28,15 @@ describe('creator discovery and follows', () => {
     expect(badCursor.status).toBe(400);
     const unauthenticated = await request(app).post(`/creators/${randomUUID()}/follow`);
     expect(unauthenticated.status).toBe(401);
+  });
+});
+describeWithDatabase('creator discovery database integration', () => {
+  it('denies follow requests from an existing creator', async () => {
     const creatorAction = await request(app)
       .post(`/creators/${randomUUID()}/follow`)
       .set('Authorization', `Bearer ${firstToken}`);
     expect(creatorAction.status).toBe(403);
   });
-});
-
-describeWithDatabase('creator discovery database integration', () => {
   beforeAll(async () => {
     const passwordHash = await bcrypt.hash('Creator-discovery-test-2026', 4);
     await db.insert(users).values([

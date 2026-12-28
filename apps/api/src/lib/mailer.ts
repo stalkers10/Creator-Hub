@@ -39,7 +39,7 @@ export async function sendMail(options: MailOptions): Promise<void> {
   const t = getTransport();
 
   if (!env.SMTP_HOST) {
-    if (env.NODE_ENV !== 'test') {
+    if (env.NODE_ENV === 'development') {
       logger.info(
         { to: options.to, subject: options.subject },
         '[mailer] No SMTP configured — email not sent',

@@ -39,7 +39,7 @@ export const campayPaymentGateway: PaymentGateway = {
     }
   },
 
-  async verify(providerReference) {
+  async verify(providerReference, expected) {
     let status;
     try {
       status = await getTransactionStatus(providerReference);
@@ -55,7 +55,18 @@ export const campayPaymentGateway: PaymentGateway = {
     if (status.reference !== providerReference) {
       throw new AppError(502, 'PAYMENT_PROVIDER_ERROR', 'Campay transaction reference mismatch');
     }
-    if (status.status === 'SUCCESSFUL') return 'success';
+    if (status.status === 'SUCCESSFUL') {
+      if (
+        Number(status.amount) !== expected.amount ||
+        status.currency?.toUpperCase() !== expected.currency.toUpperCase()
+      )
+        throw new AppError(
+          400,
+          'PAYMENT_AMOUNT_MISMATCH',
+          'Verified amount or currency does not match payment',
+        );
+      return 'success';
+    }
     if (status.status === 'FAILED') return 'failed';
     return 'pending';
   },

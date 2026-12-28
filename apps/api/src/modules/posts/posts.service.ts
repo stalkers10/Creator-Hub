@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { and, count, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { ModerationStatus, PostType } from '@content-platform/shared';
 
+import { cursorTime, decodeCursor, encodeCursor } from '../../lib/page-cursor';
 import { env } from '../../config/env';
 import { db } from '../../db';
 import {
@@ -20,7 +21,6 @@ import { getEntitledCreatorIds } from './creator-access.service';
 import { requireApprovedCreator } from '../subscriptions/subscriptions.service';
 import type { CreatePostInput, UpdatePostInput } from './posts.schemas';
 
-type Cursor = { createdAt: Date; id: string };
 type VerifiedAsset = {
   publicId: string;
   mediaType: 'image' | 'video';
@@ -58,31 +58,8 @@ export type PostView = {
   previewImageUrl: string | null;
 };
 
-export function decodePostCursor(value?: string): Cursor | undefined {
-  if (!value) return undefined;
-  try {
-    const [time, id, extra] = Buffer.from(value, 'base64url').toString().split('|');
-    const createdAt = new Date(time ?? '');
-    if (
-      extra !== undefined ||
-      !time ||
-      !id ||
-      !zodUuid(id) ||
-      !Number.isFinite(createdAt.getTime())
-    )
-      throw new Error();
-    return { createdAt, id };
-  } catch {
-    throw badRequest('Invalid post page cursor');
-  }
-}
-
 function zodUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-}
-
-function encodePostCursor(createdAt: Date, id: string): string {
-  return Buffer.from(`${createdAt.toISOString()}|${id}`).toString('base64url');
 }
 
 export async function requireActiveCreator(
@@ -372,7 +349,7 @@ export async function listPosts(
   viewerId?: string,
   ownOnly = false,
 ) {
-  const cursor = decodePostCursor(input.cursor);
+  const cursor = decodeCursor(input.cursor);
   const conditions = [];
   if (input.creatorId) conditions.push(eq(posts.creatorId, input.creatorId));
   if (!ownOnly) conditions.push(eq(posts.moderationStatus, 'visible'), eq(users.status, 'active'));
@@ -384,10 +361,7 @@ export async function listPosts(
     );
   if (cursor)
     conditions.push(
-      or(
-        lt(posts.createdAt, cursor.createdAt),
-        and(eq(posts.createdAt, cursor.createdAt), lt(posts.id, cursor.id)),
-      )!,
+      sql`(${posts.createdAt},${posts.id}) < (${cursor.createdAt}::timestamptz,${cursor.id}::uuid)`,
     );
   if (ownOnly && viewerId) {
     const creator = await requireActiveCreator(viewerId);
@@ -395,6 +369,8 @@ export async function listPosts(
   }
   const rows = await db
     .select({
+      // Preserve PostgreSQL microseconds across pages, including tied timestamps.
+      cursorTime: cursorTime(posts.createdAt),
       post: posts,
       creator: {
         id: creatorProfiles.id,
@@ -411,11 +387,11 @@ export async function listPosts(
     .limit(input.limit + 1);
   const hasMore = rows.length > input.limit;
   const pageRows = rows.slice(0, input.limit);
-  const last = pageRows.at(-1)?.post;
+  const last = pageRows.at(-1);
   const serialized = await serializePage(pageRows, viewerId);
   return {
     posts: serialized,
-    nextCursor: hasMore && last ? encodePostCursor(last.createdAt, last.id) : null,
+    nextCursor: hasMore && last ? encodeCursor(last.cursorTime, last.post.id) : null,
   };
 }
 

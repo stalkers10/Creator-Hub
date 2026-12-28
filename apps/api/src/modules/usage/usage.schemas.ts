@@ -1,11 +1,6 @@
 import { z } from 'zod';
 
-/**
- * FR15 — Heartbeat body.
- * `elapsed` is the number of seconds the app has been in the foreground
- * since the last heartbeat (or since the feed was opened).
- * The server caps it at USAGE_HEARTBEAT_MAX_GAP_SECONDS (anti-abuse).
- */
+/** Kept for compatibility. Only server timestamps advance the quota. */
 export const heartbeatSchema = z.object({
   elapsed: z.number().int().positive().max(3600),
 });

@@ -50,6 +50,9 @@ vi.mock('../../modules/usage/usage.service', async (importOriginal) => {
   };
 });
 
+vi.mock('../../lib/session', () => ({
+  currentUser: async (id: string) => ({ id, role: 'subscriber' }),
+}));
 const app = createApp();
 const VALID_UUID = '550e8400-e29b-41d4-a716-446655440000';
 const userToken = signToken({ id: 'user-1', role: 'subscriber', isAdmin: false });
@@ -147,7 +150,7 @@ describe('GET /feed — quota guard (FR17 / FR21)', () => {
     const { db } = await import('../../db');
 
     // Quota: 600 s remaining
-    (usageService.computeQuotaStatus as ReturnType<typeof vi.fn>).mockResolvedValue({
+    (usageService.recordHeartbeat as ReturnType<typeof vi.fn>).mockResolvedValue({
       unlimited: false,
       remainingSeconds: 600,
       dailyLimitSeconds: 900,
@@ -177,7 +180,7 @@ describe('GET /feed — quota guard (FR17 / FR21)', () => {
   it('P7 — returns 402 when quota is exhausted', async () => {
     const usageService = await import('../../modules/usage/usage.service');
 
-    (usageService.computeQuotaStatus as ReturnType<typeof vi.fn>).mockResolvedValue({
+    (usageService.recordHeartbeat as ReturnType<typeof vi.fn>).mockResolvedValue({
       unlimited: false,
       remainingSeconds: 0,
       dailyLimitSeconds: 900,
@@ -194,7 +197,7 @@ describe('GET /feed — quota guard (FR17 / FR21)', () => {
     const usageService = await import('../../modules/usage/usage.service');
     const { db } = await import('../../db');
 
-    (usageService.computeQuotaStatus as ReturnType<typeof vi.fn>).mockResolvedValue({
+    (usageService.recordHeartbeat as ReturnType<typeof vi.fn>).mockResolvedValue({
       unlimited: true,
       remainingSeconds: null,
       dailyLimitSeconds: null,

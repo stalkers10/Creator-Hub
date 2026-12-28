@@ -100,6 +100,7 @@ async function getAuthToken(): Promise<string> {
 
   const res = await fetch(`${getBaseUrl()}/token/`, {
     method: 'POST',
+    signal: AbortSignal.timeout(15000),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       username: env.CAMPAY_APP_USERNAME,
@@ -137,6 +138,7 @@ export async function initiateCollection(
 
   const res = await fetch(`${getBaseUrl()}/collect/`, {
     method: 'POST',
+    signal: AbortSignal.timeout(15000),
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Token ${token}`,
@@ -169,6 +171,7 @@ export async function getTransactionStatus(reference: string): Promise<CampayTra
   const token = await getAuthToken();
 
   const res = await fetch(`${getBaseUrl()}/transaction/${encodeURIComponent(reference)}/`, {
+    signal: AbortSignal.timeout(15000),
     headers: { Authorization: `Token ${token}` },
   });
 
@@ -179,7 +182,8 @@ export async function getTransactionStatus(reference: string): Promise<CampayTra
   }
 
   const data = (await res.json()) as CampayTransactionStatus;
-  if (!data.reference || !data.status) throw new Error('Campay status response was incomplete');
+  if (!data.reference || !['PENDING', 'SUCCESSFUL', 'FAILED'].includes(data.status))
+    throw new Error('Campay status response was incomplete');
   return data;
 }
 

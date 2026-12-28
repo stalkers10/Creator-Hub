@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 
 import { forbidden, unauthorized } from '../lib/errors';
+import { currentUser } from '../lib/session';
 import { verifyToken } from '../lib/jwt';
 
 function readBearerToken(header: string | undefined): string | null {
@@ -9,19 +10,19 @@ function readBearerToken(header: string | undefined): string | null {
 }
 
 /** Requires a valid token. Sets req.user. */
-export const requireAuth: RequestHandler = (req, _res, next) => {
+export const requireAuth: RequestHandler = async (req, _res, next) => {
   const token = readBearerToken(req.header('authorization'));
   const payload = token ? verifyToken(token) : null;
   if (!payload) return next(unauthorized());
-  req.user = { id: payload.sub, role: payload.role };
+  req.user = await currentUser(payload.sub);
   next();
 };
 
 /** Sets req.user when a valid token is sent, but lets visitors through. */
-export const optionalAuth: RequestHandler = (req, _res, next) => {
+export const optionalAuth: RequestHandler = async (req, _res, next) => {
   const token = readBearerToken(req.header('authorization'));
   const payload = token ? verifyToken(token) : null;
-  if (payload) req.user = { id: payload.sub, role: payload.role };
+  if (payload) req.user = await currentUser(payload.sub);
   next();
 };
 

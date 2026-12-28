@@ -22,7 +22,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test --workspaces --if-present",
-    "db:up": "docker compose up -d db",
+    "db:up": "docker compose up -d --wait db",
+    "db:seed": "npm run db:seed -w @content-platform/api",
+    "test:integration": "npm run test:integration -w @content-platform/api",
     "db:down": "docker compose down",
     "db:generate": "npm run db:generate -w @content-platform/api",
     "db:migrate": "npm run db:migrate -w @content-platform/api"
