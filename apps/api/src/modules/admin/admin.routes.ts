@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import { db } from '../../db';
 import {
+  adminActions,
   creatorProfiles,
   payments,
   posts,
@@ -68,6 +69,15 @@ const listTransactionsQuerySchema = z
   .strict();
 
 adminRoutes.use(requireAuth, requireAdmin);
+
+adminRoutes.get('/activity', async (_req, res) => {
+  const actions = await db
+    .select()
+    .from(adminActions)
+    .orderBy(desc(adminActions.createdAt))
+    .limit(100);
+  res.json({ actions });
+});
 
 /** FR43: platform-wide summary metrics. */
 adminRoutes.get('/dashboard', async (_req, res) => {
@@ -179,9 +189,15 @@ adminRoutes.patch('/reports/:id', async (req, res) => {
   const adminId = req.user.id;
 
   const updated = await db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(reports).where(eq(reports.id, id)).limit(1);
+    const [existing] = await tx
+      .select()
+      .from(reports)
+      .where(eq(reports.id, id))
+      .limit(1)
+      .for('update');
     if (!existing) throw notFound('Report not found');
 
+    if (existing.status !== 'open') throw badRequest('This report has already been reviewed');
     if (input.moderationStatus && existing.targetType === 'post') {
       await tx
         .update(posts)
@@ -202,6 +218,13 @@ adminRoutes.patch('/reports/:id', async (req, res) => {
       .set({ status: input.status })
       .where(eq(reports.id, id))
       .returning();
+    await tx.insert(adminActions).values({
+      actorId: adminId,
+      action: ['Report', input.status, input.moderationStatus, input.userStatus]
+        .filter(Boolean)
+        .join(' · '),
+      targetId: id,
+    });
     return saved!;
   });
 
@@ -235,6 +258,9 @@ adminRoutes.patch('/posts/:id/moderate', async (req, res) => {
           and(eq(reports.targetType, 'post'), eq(reports.targetId, id), eq(reports.status, 'open')),
         );
     }
+    await tx
+      .insert(adminActions)
+      .values({ actorId: req.user!.id, action: 'Post · ' + moderationStatus, targetId: id });
     return post;
   });
 
@@ -282,18 +308,24 @@ adminRoutes.patch('/users/:id', async (req, res) => {
   const { status } = updateUserStatusSchema.parse(req.body);
   if (id === req.user.id) throw badRequest('You cannot modify your own account status');
 
-  const [updated] = await db.update(users).set({ status }).where(eq(users.id, id)).returning({
-    id: users.id,
-    name: users.name,
-    email: users.email,
-    username: users.username,
-    role: users.role,
-    status: users.status,
-    isAdmin: users.isAdmin,
-    createdAt: users.createdAt,
-  });
+  const updated = await db.transaction(async (tx) => {
+    const [updated] = await tx.update(users).set({ status }).where(eq(users.id, id)).returning({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      username: users.username,
+      role: users.role,
+      status: users.status,
+      isAdmin: users.isAdmin,
+      createdAt: users.createdAt,
+    });
 
-  if (!updated) throw notFound('User not found');
+    if (!updated) throw notFound('User not found');
+    await tx
+      .insert(adminActions)
+      .values({ actorId: req.user!.id, action: 'Account · ' + status, targetId: id });
+    return updated;
+  });
   res.json({ user: { ...updated, createdAt: updated.createdAt.toISOString() } });
 });
 
@@ -366,11 +398,17 @@ adminRoutes.patch('/creators/:id/approval', async (req, res) => {
     .object({ approvalStatus: z.enum(['approved', 'rejected']) })
     .strict()
     .parse(req.body);
-  const [creator] = await db
-    .update(creatorProfiles)
-    .set({ approvalStatus })
-    .where(eq(creatorProfiles.id, id))
-    .returning({ id: creatorProfiles.id, approvalStatus: creatorProfiles.approvalStatus });
-  if (!creator) throw notFound('Creator profile not found');
+  const creator = await db.transaction(async (tx) => {
+    const [creator] = await tx
+      .update(creatorProfiles)
+      .set({ approvalStatus })
+      .where(eq(creatorProfiles.id, id))
+      .returning({ id: creatorProfiles.id, approvalStatus: creatorProfiles.approvalStatus });
+    if (!creator) throw notFound('Creator profile not found');
+    await tx
+      .insert(adminActions)
+      .values({ actorId: req.user!.id, action: 'Creator · ' + approvalStatus, targetId: id });
+    return creator;
+  });
   res.json({ creator });
 });

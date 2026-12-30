@@ -22,7 +22,7 @@ export default function CreatorEditProfileScreen() {
   const [username, setUsername] = useState('');
   const [bio, setBio] = useState('');
   const [category, setCategory] = useState('');
-  const [links, setLinks] = useState('');
+  const [website, setWebsite] = useState('');
   const [cover, setCover] = useState<string | null>(null);
   useEffect(() => {
     const p = profile.data;
@@ -31,34 +31,22 @@ export default function CreatorEditProfileScreen() {
       setUsername(p.username ?? '');
       setBio(p.bio ?? '');
       setCategory(p.creatorProfile?.category ?? '');
-      setLinks(JSON.stringify(p.creatorProfile?.socialLinks ?? {}, null, 2));
+      setWebsite(p.creatorProfile?.socialLinks?.website ?? '');
       setCover(p.creatorProfile?.coverImage ?? null);
     }
   }, [profile.data]);
   const save = useMutation({
     mutationFn: async () => {
-      let socialLinks: Record<string, string>;
-      try {
-        socialLinks = JSON.parse(links) as Record<string, string>;
-      } catch {
-        throw new ApiError(
-          400,
-          'INVALID_SOCIAL_LINKS',
-          'Social links must be valid JSON with URL values.',
-        );
-      }
-      if (
-        !socialLinks ||
-        Array.isArray(socialLinks) ||
-        Object.values(socialLinks).some(
-          (value) => typeof value !== 'string' || !/^https?:\/\//.test(value),
-        )
-      )
-        throw new ApiError(
-          400,
-          'INVALID_SOCIAL_LINKS',
-          'Social links must be an object with valid http or https URLs.',
-        );
+      const socialLinks = { ...profile.data?.creatorProfile?.socialLinks };
+      if (website.trim()) {
+        if (!/^https?:\/\//i.test(website.trim()))
+          throw new ApiError(
+            400,
+            'INVALID_WEBSITE',
+            'Enter a website starting with https:// or http://.',
+          );
+        socialLinks.website = website.trim();
+      } else delete socialLinks.website;
       return updateCreatorProfile({
         displayName: displayName.trim(),
         username: username.trim().toLowerCase() || null,
@@ -70,9 +58,8 @@ export default function CreatorEditProfileScreen() {
     },
     onSuccess: async () => {
       await cache.invalidateQueries({ queryKey: profileKeys.me });
-      Alert.alert('Profile saved', 'Your creator profile has been updated.', [
-        { text: 'Done', onPress: () => router.back() },
-      ]);
+      await cache.invalidateQueries({ queryKey: ['subscriber', 'creators'] });
+      router.back();
     },
   });
   async function chooseCover() {
@@ -153,13 +140,12 @@ export default function CreatorEditProfileScreen() {
         style={styles.multiline}
       />
       <TextField
-        label="Social links (JSON)"
-        value={links}
-        onChangeText={setLinks}
-        multiline
+        label="Website"
+        value={website}
+        onChangeText={setWebsite}
+        keyboardType="url"
         autoCapitalize="none"
-        style={styles.multiline}
-        placeholder={'{ "instagram": "https://…" }'}
+        placeholder="https://"
       />
       {save.isError ? (
         <Text accessibilityRole="alert" style={styles.error}>

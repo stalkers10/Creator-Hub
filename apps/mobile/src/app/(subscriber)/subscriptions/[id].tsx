@@ -1,7 +1,8 @@
+import { confirmAction } from '@/lib/confirm-action';
 import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/subscriber/avatar';
 import { ErrorState, LoadingState } from '@/components/subscriber/states';
@@ -52,22 +53,13 @@ export default function SubscriptionDetailScreen() {
     );
   const membership = query.data;
   function cancelMembership() {
-    Alert.alert(
-      'Cancel membership?',
+    confirmAction(
+      `Cancel ${membership.plan.name}?`,
       membership.status === 'active'
-        ? 'Access continues through the paid period and ends on the expiry date.'
+        ? `Access continues through ${formatDate(membership.endDate)}.`
         : 'This pending membership will be cancelled.',
-      [
-        { text: 'Keep membership', style: 'cancel' },
-        {
-          text: 'Cancel membership',
-          style: 'destructive',
-          onPress: () =>
-            cancel.mutate(membership.id, {
-              onError: (error) => Alert.alert('Could not cancel', error.message),
-            }),
-        },
-      ],
+      'Cancel membership',
+      () => cancel.mutate(membership.id),
     );
   }
   async function renew() {
@@ -216,6 +208,12 @@ export default function SubscriptionDetailScreen() {
           )}
         </>
       ) : null}
+      {cancel.isError && <Text accessibilityRole="alert">{cancel.error.message}</Text>}
+      <Button
+        label="Billing history"
+        variant="secondary"
+        onPress={() => router.push('/(subscriber)/profile/payments')}
+      />
       {membership.creator.id ? (
         <Button
           label="View creator"

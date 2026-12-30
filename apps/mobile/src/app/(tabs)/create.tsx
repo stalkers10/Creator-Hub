@@ -2,9 +2,10 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
+import { Segments } from '@/components/ui/segments';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
@@ -64,10 +65,7 @@ export default function CreatePostScreen() {
         setPremium(false);
         setAsset(undefined);
         setType('text');
-        Alert.alert('Published', 'Your post is now live.', [
-          { text: 'View my posts', onPress: () => router.push('/(subscriber)/content/manage') },
-          { text: 'Done' },
-        ]);
+        router.push('/(subscriber)/content/manage');
       },
       onError: (error) =>
         setFormError(
@@ -145,23 +143,17 @@ export default function CreatePostScreen() {
         placeholder="Add a caption (optional)"
         style={styles.captionField}
       />
-      <Card style={styles.premiumRow}>
-        <View style={styles.premiumCopy}>
-          <Text style={styles.premiumTitle}>Members only</Text>
-          <Text style={styles.help}>
-            Only active subscribers to your creator membership can view this post.
-          </Text>
-        </View>
-        <Switch
-          accessibilityLabel="Members only post"
-          value={isPremium}
-          onValueChange={setPremium}
-          trackColor={{ false: colors.border, true: colors.primary }}
-        />
-      </Card>
-      <Text style={styles.status}>
-        Publishing makes this post visible immediately. You can edit or remove it later.
-      </Text>
+      <Text style={styles.premiumTitle}>Who can see this post?</Text>
+      <Segments
+        options={['Public', 'Subscribers'] as const}
+        value={isPremium ? 'Subscribers' : 'Public'}
+        onChange={(next) => setPremium(next === 'Subscribers')}
+      />
+      {isPremium && (
+        <Card style={{ backgroundColor: colors.secondary }}>
+          <Body>Only active members of your creator community can open the full post.</Body>
+        </Card>
+      )}
       {formError || publish.isError ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {formError ||
@@ -171,7 +163,7 @@ export default function CreatePostScreen() {
         </Text>
       ) : null}
       <Button
-        label="Publish post"
+        label={isPremium ? 'Publish to subscribers' : 'Publish post'}
         loading={publish.isPending}
         disabled={publish.isPending}
         onPress={submit}

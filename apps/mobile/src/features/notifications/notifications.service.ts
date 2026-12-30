@@ -17,6 +17,9 @@ export async function markNotificationRead(id: string): Promise<void> {
   await apiFetch<void>(`/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' });
 }
 
+export async function markAllRead() {
+  if (!subscriberDemoMode) await apiFetch<void>('/notifications/read-all', { method: 'PATCH' });
+}
 export function useNotifications() {
   return useQuery({ queryKey: notificationKeys.all, queryFn: getNotifications, retry: false });
 }

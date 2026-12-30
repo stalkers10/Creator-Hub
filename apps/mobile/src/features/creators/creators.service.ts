@@ -4,6 +4,7 @@ import { ApiError, apiFetch } from '@/api/client';
 import { getMockCreator, mockCreatorProfiles } from '@/features/subscriber/demo-data';
 import { subscriberDemoMode } from '@/features/subscriber/demo-mode';
 import type {
+  SubscriberPost,
   CreatorDashboard,
   CreatorProfileResponse,
   CreatorSummary,
@@ -183,6 +184,23 @@ export function useCreatorDashboard() {
   return useQuery({
     queryKey: creatorKeys.dashboard,
     queryFn: getCreatorDashboard,
+    retry: false,
+  });
+}
+
+export function useOlderCreatorPosts(id: string, cursor?: string | null) {
+  return useInfiniteQuery({
+    queryKey: [...creatorKeys.detail(id), 'older', cursor],
+    enabled: Boolean(cursor),
+    initialPageParam: cursor ?? '',
+    queryFn: async ({ pageParam }) => {
+      const page = await apiFetch<{ posts: SubscriberPost[]; nextCursor: string | null }>(
+        `/posts?${new URLSearchParams({ creatorId: id, cursor: pageParam, limit: '20' })}`,
+      );
+      assertSafeSubscriberPosts(page.posts);
+      return page;
+    },
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     retry: false,
   });
 }

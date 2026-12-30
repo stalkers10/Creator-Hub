@@ -225,6 +225,12 @@ describeWithDatabase('FR35–FR43 social, reporting, notifications, and admin in
       .send({ text: 'Happy member here' });
     expect(allowedPremiumComment.status).toBe(201);
 
+    const inbox = await request(app)
+      .get('/notifications')
+      .set('Authorization', `Bearer ${creatorToken}`);
+    expect(inbox.body.notifications).toContainEqual(
+      expect.objectContaining({ type: 'post_commented', postId: freePostId }),
+    );
     // FR37: save post and list saved posts.
     const saved = await request(app)
       .post(`/posts/${freePostId}/save`)
@@ -305,6 +311,21 @@ describeWithDatabase('FR35–FR43 social, reporting, notifications, and admin in
     expect(resolvedReports.body.reports.some((r: { id: string }) => r.id === reportId)).toBe(true);
 
     // FR42: list users, suspend/ban user, and prevent login while suspended.
+    const history = await request(app)
+      .get('/admin/activity')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(history.status).toBe(200);
+    expect(history.body.actions).toContainEqual(
+      expect.objectContaining({
+        actorId: adminId,
+        targetId: freePostId,
+        action: expect.stringContaining('hidden'),
+      }),
+    );
+    expect(
+      (await request(app).get('/admin/activity').set('Authorization', `Bearer ${subscriberToken}`))
+        .status,
+    ).toBe(403);
     const usersRes = await request(app)
       .get(`/admin/users?search=${encodeURIComponent('Social Member')}`)
       .set('Authorization', `Bearer ${adminToken}`);

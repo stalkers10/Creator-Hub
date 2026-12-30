@@ -3,8 +3,10 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { confirmAction } from '@/lib/confirm-action';
 import { apiFetch } from '@/api/client';
 import { EmptyState, ErrorState, LoadingState } from '@/components/subscriber/states';
+import { Segments } from '@/components/ui/segments';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
@@ -12,7 +14,7 @@ import { TextField } from '@/components/ui/text-field';
 import { formatPlanPrice } from '@/features/subscriber/format';
 import { colors } from '@/theme/colors';
 
-type AdminTab = 'overview' | 'reports' | 'users' | 'creators' | 'transactions';
+type AdminTab = 'overview' | 'reports' | 'users' | 'creators' | 'transactions' | 'activity';
 
 interface AdminDashboard {
   users: {
@@ -87,6 +89,10 @@ export default function AdminConsoleScreen() {
   const router = useRouter();
   const client = useQueryClient();
   const [tab, setTab] = useState<AdminTab>('overview');
+  const [reportFilter, setReportFilter] = useState<'Open' | 'Resolved' | 'Dismissed'>('Open');
+  const [paymentFilter, setPaymentFilter] = useState<'All' | 'Pending' | 'Success' | 'Failed'>(
+    'All',
+  );
   const [search, setSearch] = useState('');
 
   const dashboard = useQuery({
@@ -97,8 +103,11 @@ export default function AdminConsoleScreen() {
   });
 
   const reports = useQuery({
-    queryKey: ['admin', 'reports'],
-    queryFn: () => apiFetch<{ reports: AdminReport[] }>('/admin/reports').then((r) => r.reports),
+    queryKey: ['admin', 'reports', reportFilter],
+    queryFn: () =>
+      apiFetch<{ reports: AdminReport[] }>(
+        `/admin/reports?status=${reportFilter.toLowerCase()}`,
+      ).then((r) => r.reports),
     enabled: tab === 'reports',
     retry: false,
   });
@@ -122,15 +131,37 @@ export default function AdminConsoleScreen() {
   });
 
   const transactions = useQuery({
-    queryKey: ['admin', 'transactions'],
+    queryKey: ['admin', 'transactions', paymentFilter],
     queryFn: () =>
-      apiFetch<{ transactions: AdminTransaction[] }>('/admin/transactions').then(
-        (r) => r.transactions,
-      ),
+      apiFetch<{ transactions: AdminTransaction[] }>(
+        `/admin/transactions${paymentFilter === 'All' ? '' : '?status=' + paymentFilter.toLowerCase()}`,
+      ).then((r) => r.transactions),
     enabled: tab === 'transactions',
     retry: false,
   });
 
+  const titles: Record<AdminTab, string> = {
+    overview: 'Platform overview',
+    users: 'People',
+    creators: 'Applications',
+    reports: 'Report queue',
+    transactions: 'Payments',
+    activity: 'Activity log',
+  };
+  const activity = useQuery({
+    queryKey: ['admin', 'activity'],
+    enabled: tab === 'activity',
+    queryFn: () =>
+      apiFetch<{
+        actions: {
+          id: string;
+          actorId: string;
+          targetId: string;
+          action: string;
+          createdAt: string;
+        }[];
+      }>('/admin/activity'),
+  });
   const invalidateAdmin = () => void client.invalidateQueries({ queryKey: ['admin'] });
 
   const reviewReport = useMutation({
@@ -169,24 +200,41 @@ export default function AdminConsoleScreen() {
     <Screen>
       <Button label="Back" variant="text" onPress={() => router.back()} style={styles.back} />
       <View style={styles.heading}>
-        <Text style={styles.title}>Admin console</Text>
-        <Text style={styles.subtitle}>Moderation, user management, and platform monitoring.</Text>
+        <Text style={styles.title}>{titles[tab]}</Text>
       </View>
 
       <View style={styles.tabs}>
-        {(['overview', 'reports', 'creators', 'users', 'transactions'] as AdminTab[]).map(
-          (item) => (
-            <Pressable
-              key={item}
-              onPress={() => setTab(item)}
-              style={[styles.tab, tab === item && styles.tabSelected]}
-            >
-              <Text style={[styles.tabText, tab === item && styles.tabTextSelected]}>{item}</Text>
-            </Pressable>
-          ),
-        )}
+        {(
+          ['overview', 'reports', 'creators', 'users', 'transactions', 'activity'] as AdminTab[]
+        ).map((item) => (
+          <Pressable
+            key={item}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === item }}
+            onPress={() => setTab(item)}
+            style={[styles.tab, tab === item && styles.tabSelected]}
+          >
+            <Text style={[styles.tabText, tab === item && styles.tabTextSelected]}>
+              {item === 'overview' ? 'Overview' : titles[item]}
+            </Text>
+          </Pressable>
+        ))}
       </View>
 
+      {tab === 'reports' && (
+        <Segments
+          options={['Open', 'Resolved', 'Dismissed'] as const}
+          value={reportFilter}
+          onChange={setReportFilter}
+        />
+      )}
+      {tab === 'transactions' && (
+        <Segments
+          options={['All', 'Pending', 'Success', 'Failed'] as const}
+          value={paymentFilter}
+          onChange={setPaymentFilter}
+        />
+      )}
       {tab === 'overview' ? (
         dashboard.isLoading ? (
           <LoadingState label="Loading platform stats" />
@@ -197,45 +245,47 @@ export default function AdminConsoleScreen() {
           />
         ) : (
           <View style={styles.section}>
-            <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Users ({dashboard.data.users.total})</Text>
-              <Text style={styles.muted}>
-                Active: {dashboard.data.users.active} · Suspended: {dashboard.data.users.suspended}{' '}
-                · Banned: {dashboard.data.users.banned}
-              </Text>
-              <Text style={styles.muted}>
-                Creators: {dashboard.data.users.creators} · Subscribers:{' '}
-                {dashboard.data.users.subscribers}
-              </Text>
-            </Card>
-            <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Creators & Content</Text>
-              <Text style={styles.muted}>
-                Pending approval: {dashboard.data.creators.pendingApproval} · Approved:{' '}
-                {dashboard.data.creators.approved}
-              </Text>
-              <Text style={styles.muted}>
-                Posts — Visible: {dashboard.data.posts.visible} · Hidden:{' '}
-                {dashboard.data.posts.hidden} · Removed: {dashboard.data.posts.removed}
-              </Text>
-            </Card>
-            <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Subscriptions & Revenue</Text>
-              <Text style={styles.muted}>
-                Active subs: {dashboard.data.subscriptions.active} · Pending:{' '}
-                {dashboard.data.subscriptions.pending}
-              </Text>
-              <Text style={styles.muted}>
-                Successful payments: {dashboard.data.payments.success} · Total XAF:{' '}
-                {formatPlanPrice(dashboard.data.payments.totalRevenueXaf, 'XAF')}
-              </Text>
-            </Card>
-            <Card style={styles.card}>
-              <Text style={styles.cardTitle}>Moderation Reports</Text>
-              <Text style={styles.muted}>
-                Open: {dashboard.data.reports.open} · Resolved: {dashboard.data.reports.resolved} ·
-                Dismissed: {dashboard.data.reports.dismissed}
-              </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+              {(
+                [
+                  ['Platform users', dashboard.data.users.total],
+                  ['Creators', dashboard.data.creators.total],
+                  ['Active memberships', dashboard.data.subscriptions.active],
+                  [
+                    'Settled payments',
+                    formatPlanPrice(dashboard.data.payments.totalRevenueXaf, 'XAF'),
+                  ],
+                ] as const
+              ).map(([label, value]) => (
+                <Card key={label} style={{ width: '48%' }}>
+                  <Text style={styles.muted}>{label}</Text>
+                  <Text style={styles.cardTitle}>{value}</Text>
+                </Card>
+              ))}
+            </View>
+            <Text style={styles.cardTitle}>Needs your attention</Text>
+            <Card>
+              <Button
+                label={`Open reports · ${dashboard.data.reports.open}`}
+                variant="secondary"
+                onPress={() => {
+                  setReportFilter('Open');
+                  setTab('reports');
+                }}
+              />
+              <Button
+                label={`Creator applications · ${dashboard.data.creators.pendingApproval}`}
+                variant="secondary"
+                onPress={() => setTab('creators')}
+              />
+              <Button
+                label={`Failed payments · ${dashboard.data.payments.failed}`}
+                variant="secondary"
+                onPress={() => {
+                  setPaymentFilter('Failed');
+                  setTab('transactions');
+                }}
+              />
             </Card>
           </View>
         )
@@ -265,23 +315,43 @@ export default function AdminConsoleScreen() {
                     <Button
                       label="Hide post"
                       onPress={() =>
-                        reviewReport.mutate({
-                          id: report.id,
-                          status: 'resolved',
-                          moderationStatus: 'hidden',
-                        })
+                        confirmAction(
+                          'Confirm decision',
+                          `Hidden · ${report.reason}`,
+                          'Confirm',
+                          () =>
+                            reviewReport.mutate({
+                              id: report.id,
+                              status: 'resolved',
+                              moderationStatus: 'hidden',
+                            }),
+                        )
                       }
                     />
                   ) : null}
                   <Button
                     label="Resolve"
                     variant="secondary"
-                    onPress={() => reviewReport.mutate({ id: report.id, status: 'resolved' })}
+                    onPress={() =>
+                      confirmAction(
+                        'Confirm decision',
+                        `Resolved · ${report.reason}`,
+                        'Confirm',
+                        () => reviewReport.mutate({ id: report.id, status: 'resolved' }),
+                      )
+                    }
                   />
                   <Button
                     label="Dismiss"
                     variant="text"
-                    onPress={() => reviewReport.mutate({ id: report.id, status: 'dismissed' })}
+                    onPress={() =>
+                      confirmAction(
+                        'Confirm decision',
+                        `Dismissed · ${report.reason}`,
+                        'Confirm',
+                        () => reviewReport.mutate({ id: report.id, status: 'dismissed' }),
+                      )
+                    }
                   />
                 </View>
               ) : null}
@@ -312,14 +382,24 @@ export default function AdminConsoleScreen() {
                 <Button
                   label="Approve"
                   onPress={() =>
-                    approveCreator.mutate({ id: creator.id, approvalStatus: 'approved' })
+                    confirmAction(
+                      'Confirm decision',
+                      `Approved · ${creator.displayName}`,
+                      'Confirm',
+                      () => approveCreator.mutate({ id: creator.id, approvalStatus: 'approved' }),
+                    )
                   }
                 />
                 <Button
                   label="Reject"
                   variant="secondary"
                   onPress={() =>
-                    approveCreator.mutate({ id: creator.id, approvalStatus: 'rejected' })
+                    confirmAction(
+                      'Confirm decision',
+                      `Rejected · ${creator.displayName}`,
+                      'Confirm',
+                      () => approveCreator.mutate({ id: creator.id, approvalStatus: 'rejected' }),
+                    )
                   }
                 />
               </View>
@@ -363,21 +443,36 @@ export default function AdminConsoleScreen() {
                     {u.status !== 'active' ? (
                       <Button
                         label="Activate"
-                        onPress={() => updateUserStatus.mutate({ id: u.id, status: 'active' })}
+                        onPress={() =>
+                          confirmAction('Confirm decision', `Active · ${u.name}`, 'Confirm', () =>
+                            updateUserStatus.mutate({ id: u.id, status: 'active' }),
+                          )
+                        }
                       />
                     ) : null}
                     {u.status !== 'suspended' ? (
                       <Button
                         label="Suspend"
                         variant="secondary"
-                        onPress={() => updateUserStatus.mutate({ id: u.id, status: 'suspended' })}
+                        onPress={() =>
+                          confirmAction(
+                            'Confirm decision',
+                            `Suspended · ${u.name}`,
+                            'Confirm',
+                            () => updateUserStatus.mutate({ id: u.id, status: 'suspended' }),
+                          )
+                        }
                       />
                     ) : null}
                     {u.status !== 'banned' ? (
                       <Button
                         label="Ban"
                         variant="text"
-                        onPress={() => updateUserStatus.mutate({ id: u.id, status: 'banned' })}
+                        onPress={() =>
+                          confirmAction('Confirm decision', `Banned · ${u.name}`, 'Confirm', () =>
+                            updateUserStatus.mutate({ id: u.id, status: 'banned' }),
+                          )
+                        }
                       />
                     ) : null}
                   </View>
@@ -419,6 +514,33 @@ export default function AdminConsoleScreen() {
           <EmptyState title="No transactions" message="Payment records will appear here." />
         )
       ) : null}
+      {tab === 'activity' &&
+        (activity.isLoading ? (
+          <LoadingState label="Loading activity" />
+        ) : activity.isError ? (
+          <ErrorState message={activity.error.message} onRetry={() => void activity.refetch()} />
+        ) : activity.data?.actions.length ? (
+          activity.data.actions.map((a) => (
+            <Card key={a.id}>
+              <Text style={styles.cardTitle}>{a.action}</Text>
+              <Text style={styles.muted}>{new Date(a.createdAt).toLocaleString()}</Text>
+              <Text selectable>Account {a.actorId}</Text>
+              <Text selectable>Target {a.targetId}</Text>
+            </Card>
+          ))
+        ) : (
+          <EmptyState
+            title="No decisions yet"
+            message="New administrative decisions appear here."
+          />
+        ))}
+      {[reviewReport, updateUserStatus, approveCreator].map((m, i) =>
+        m.isError ? (
+          <Text key={i} accessibilityRole="alert" style={{ color: colors.danger }}>
+            {m.error.message}
+          </Text>
+        ) : null,
+      )}
     </Screen>
   );
 }

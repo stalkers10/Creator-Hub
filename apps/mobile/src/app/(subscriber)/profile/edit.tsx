@@ -44,9 +44,7 @@ export default function EditProfileScreen() {
     onSuccess: async (user) => {
       queryClient.setQueryData(profileKeys.me, user);
       await queryClient.invalidateQueries({ queryKey: profileKeys.me });
-      Alert.alert('Profile saved', 'Your profile has been updated.', [
-        { text: 'Done', onPress: () => router.back() },
-      ]);
+      router.back();
     },
   });
   const photo = useMutation({

@@ -88,10 +88,10 @@ export default function ProfileScreen() {
   return (
     <Screen>
       <View style={styles.heading}>
-        <Text style={styles.title}>Profile</Text>
+        <Text style={styles.title}>Your profile</Text>
       </View>
       <Card style={styles.profileCard}>
-        <Avatar name={profile.data.name} uri={profile.data.profilePicture} size={76} />
+        <Avatar name={profile.data.name} uri={profile.data.profilePicture} size={88} />
         <View style={styles.profileInfo}>
           <Text style={styles.name}>{profile.data.name}</Text>
           <Text style={styles.email}>{profile.data.email}</Text>
@@ -105,7 +105,7 @@ export default function ProfileScreen() {
           asChild
         >
           <Pressable accessibilityRole="link" style={styles.edit}>
-            <Text style={styles.editText}>Edit</Text>
+            <Text style={styles.editText}>Edit profile</Text>
           </Pressable>
         </Link>
       </Card>
@@ -174,12 +174,16 @@ export default function ProfileScreen() {
             <View style={styles.rule} />
           </>
         ) : null}
-        <MenuLink
-          href="/(tabs)/subscriptions"
-          title="Memberships"
-          detail="Manage your creator subscriptions"
-        />
-        <View style={styles.rule} />
+        {!isCreator && (
+          <>
+            <MenuLink
+              href="/(tabs)/subscriptions"
+              title="Memberships"
+              detail="Manage your creator subscriptions"
+            />
+            <View style={styles.rule} />
+          </>
+        )}
         <MenuLink
           href="/(subscriber)/profile/payments"
           title="Payment history"
@@ -242,8 +246,8 @@ function MenuLink({ href, title, detail }: { href: ProfileHref; title: string; d
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: colors.text, fontSize: 27, lineHeight: 33, fontWeight: '700' },
-  profileCard: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  profileInfo: { flex: 1, gap: 5 },
+  profileCard: { alignItems: 'center', gap: 14 },
+  profileInfo: { alignItems: 'center', gap: 5 },
   bio: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
   stats: { flexDirection: 'row', justifyContent: 'space-around' },
   stat: { alignItems: 'center', gap: 4, paddingVertical: 6 },

@@ -16,8 +16,7 @@ export default function SubscriptionsScreen() {
   return (
     <Screen>
       <View style={styles.heading}>
-        <Text style={styles.title}>Subscriptions</Text>
-        <Text style={styles.subtitle}>Your memberships, all in one place.</Text>
+        <Text style={styles.title}>Your memberships</Text>
       </View>
       <DemoBadge />
       {memberships.isLoading ? (
@@ -48,7 +47,7 @@ export default function SubscriptionsScreen() {
         </>
       ) : (
         <EmptyState
-          title="No memberships yet"
+          title="Your first membership awaits."
           message="Join a creator’s community to unlock their members-only work."
           actionLabel="Discover creators"
           onAction={() => router.push('/(tabs)/explore')}

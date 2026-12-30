@@ -150,6 +150,7 @@ socialRoutes.post(
         await tx.insert(notifications).values({
           userId: creator.userId,
           type: 'new_follower',
+          actorId: followerId,
           message: `${follower?.name ?? 'Someone'} started following you.`,
         });
       }
@@ -193,6 +194,7 @@ socialRoutes.post('/posts/:id/like', requireAuth, async (req, res) => {
         await tx.insert(notifications).values({
           userId: post.creatorUserId,
           type: 'post_liked',
+          postId,
           message: `${actor?.name ?? 'Someone'} liked your post.`,
         });
       }
@@ -230,6 +232,7 @@ socialRoutes.post('/posts/:id/comments', requireAuth, async (req, res) => {
       await tx.insert(notifications).values({
         userId: post.creatorUserId,
         type: 'post_commented',
+        postId,
         message: `${author?.name ?? 'Someone'} commented on your post.`,
       });
     }

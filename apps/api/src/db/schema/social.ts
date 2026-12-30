@@ -69,6 +69,8 @@ export const notifications = pgTable('notifications', {
   userId: uuid('user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
+  postId: uuid('post_id').references(() => posts.id, { onDelete: 'set null' }),
+  actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
   type: notificationType('type').notNull(),
   message: text('message').notNull(),
   isRead: boolean('is_read').notNull().default(false),
@@ -84,5 +86,13 @@ export const reports = pgTable('reports', {
   targetId: uuid('target_id').notNull(),
   reason: text('reason').notNull(),
   status: reportStatus('status').notNull().default('open'),
+  createdAt: createdAt(),
+});
+
+export const adminActions = pgTable('admin_actions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  actorId: uuid('actor_id').notNull(),
+  action: text('action').notNull(),
+  targetId: uuid('target_id').notNull(),
   createdAt: createdAt(),
 });

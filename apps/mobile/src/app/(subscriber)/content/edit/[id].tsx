@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { ErrorState, LoadingState } from '@/components/subscriber/states';
@@ -77,9 +77,7 @@ export default function EditPostScreen() {
       },
       {
         onSuccess: () => {
-          Alert.alert('Saved', 'Your post has been updated.', [
-            { text: 'Done', onPress: () => router.back() },
-          ]);
+          router.back();
         },
         onError: (cause) =>
           setError(cause instanceof ApiError ? cause.message : 'Could not update your post.'),

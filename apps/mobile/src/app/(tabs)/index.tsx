@@ -1,3 +1,4 @@
+import { StudioDashboard } from '@/features/creators/studio-dashboard';
 import { useRouter, useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -25,6 +26,10 @@ import { colors } from '@/theme/colors';
 const HEARTBEAT_INTERVAL_SECONDS = 15;
 
 export default function HomeScreen() {
+  const auth = useAuthenticationState();
+  return auth.user?.role === 'creator' ? <StudioDashboard root /> : <FeedScreen />;
+}
+function FeedScreen() {
   const router = useRouter();
   const focused = useIsFocused();
   const [active, setActive] = useState(AppState.currentState !== 'background');

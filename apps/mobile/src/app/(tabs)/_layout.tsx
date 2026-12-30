@@ -17,7 +17,10 @@ export default function TabsLayout() {
     );
   return (
     <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary }}>
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tabIcon('⌂') }} />
+      <Tabs.Screen
+        name="index"
+        options={{ title: isCreator ? 'Studio' : 'Home', tabBarIcon: tabIcon('⌂') }}
+      />
       <Tabs.Screen name="explore" options={{ title: 'Discover', tabBarIcon: tabIcon('⌕') }} />
       <Tabs.Screen
         name="subscriptions"

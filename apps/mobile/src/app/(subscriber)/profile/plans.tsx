@@ -1,5 +1,6 @@
+import { confirmAction } from '@/lib/confirm-action';
 import { Link, useRouter } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState, ErrorState, LoadingState } from '@/components/subscriber/states';
 import { Button } from '@/components/ui/button';
@@ -21,39 +22,26 @@ export default function CreatorPlansScreen() {
   const setActive = usePlanMutation();
 
   function confirmDelete(plan: ManagedPlan) {
-    Alert.alert(
-      'Delete plan?',
-      `Delete “${plan.name}”? Plans with membership history must be deactivated instead.`,
-      [
-        { text: 'Keep plan', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () =>
-            remove.mutate(plan.id, {
-              onError: (error) => Alert.alert('Could not delete plan', error.message),
-            }),
-        },
-      ],
+    confirmAction(
+      'Delete membership tier?',
+      `Delete ${plan.name}? Tiers with membership history can be deactivated.`,
+      'Delete tier',
+      () => remove.mutate(plan.id),
     );
   }
-
   async function toggleActive(plan: ManagedPlan) {
-    setActive.mutate(
-      {
-        draft: {
-          name: plan.name,
-          description: plan.description,
-          price: plan.price ?? plan.priceXaf,
-          currency: plan.currency ?? 'XAF',
-          billingInterval: plan.billingInterval ?? 'monthly',
-          benefits: plan.benefits ?? [],
-          isActive: !plan.isActive,
-        },
-        planId: plan.id,
+    setActive.mutate({
+      draft: {
+        name: plan.name,
+        description: plan.description,
+        price: plan.price ?? plan.priceXaf,
+        currency: plan.currency ?? 'XAF',
+        billingInterval: plan.billingInterval ?? 'monthly',
+        benefits: plan.benefits ?? [],
+        isActive: !plan.isActive,
       },
-      { onError: (error) => Alert.alert('Could not update plan', error.message) },
-    );
+      planId: plan.id,
+    });
   }
 
   return (
@@ -64,7 +52,7 @@ export default function CreatorPlansScreen() {
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'))}
       />
       <View style={styles.heading}>
-        <Text style={styles.title}>Membership plans</Text>
+        <Text style={styles.title}>Membership tiers</Text>
         <Text style={styles.subtitle}>Create and manage the benefits subscribers can join.</Text>
       </View>
       <Button
@@ -131,6 +119,9 @@ export default function CreatorPlansScreen() {
           <Text style={styles.back}>Back to profile</Text>
         </Pressable>
       </Link>
+      {(remove.error || setActive.error) && (
+        <Text accessibilityRole="alert">{(remove.error || setActive.error)?.message}</Text>
+      )}
     </Screen>
   );
 }

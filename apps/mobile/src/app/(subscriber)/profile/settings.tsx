@@ -81,8 +81,8 @@ export default function AccountSettingsScreen() {
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'))}
       />
       <View style={styles.header}>
-        <Heading>Account settings</Heading>
-        <Body>Manage your account details and security.</Body>
+        <Heading>Settings</Heading>
+        <Body>Account & security</Body>
       </View>
       <Button
         label="Verify email"
@@ -102,7 +102,7 @@ export default function AccountSettingsScreen() {
           <Text style={styles.value}>{profile.data.email}</Text>
         </View>
       </Card>
-      <Heading>Notifications</Heading>
+      <Heading>Notification preferences</Heading>
       <Card style={styles.card}>
         <SettingRow
           label="Push notifications"

@@ -37,6 +37,24 @@ export function NotificationItem({
     </View>
   );
 
+  if (
+    notification.actorId ||
+    notification.type === 'payment_result' ||
+    notification.type.startsWith('subscription_')
+  ) {
+    const href = notification.actorId
+      ? { pathname: '/(subscriber)/user/[id]' as const, params: { id: notification.actorId } }
+      : notification.type === 'payment_result'
+        ? '/(subscriber)/profile/payments'
+        : '/(tabs)/subscriptions';
+    return (
+      <Link href={href} asChild>
+        <Pressable accessibilityRole="link" onPress={() => onRead(notification.id)}>
+          {content}
+        </Pressable>
+      </Link>
+    );
+  }
   if (notification.postId)
     return (
       <Link

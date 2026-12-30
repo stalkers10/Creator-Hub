@@ -1,35 +1,15 @@
 import { Link } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/subscriber/avatar';
 import { formatDuration, formatPlanPrice } from '@/features/subscriber/format';
 import type { Membership } from '@/features/subscriber/types';
-import { useCancelMembership } from '@/features/subscription/subscription.service';
+import { Button } from '@/components/ui/button';
 import { colors } from '@/theme/colors';
 
 export function SubscriptionCard({ membership }: { membership: Membership }) {
   const active = membership.status === 'active';
   const renewDate = membership.renewalDate ?? membership.endDate;
-  const cancel = useCancelMembership();
-  function confirmCancel() {
-    Alert.alert(
-      'Cancel membership?',
-      active
-        ? 'Access will continue through the current paid period.'
-        : 'This pending membership will be cancelled.',
-      [
-        { text: 'Keep membership', style: 'cancel' },
-        {
-          text: 'Cancel membership',
-          style: 'destructive',
-          onPress: () =>
-            cancel.mutate(membership.id, {
-              onError: (error) => Alert.alert('Could not cancel membership', error.message),
-            }),
-        },
-      ],
-    );
-  }
   return (
     <View style={styles.card}>
       <Link
@@ -70,13 +50,12 @@ export function SubscriptionCard({ membership }: { membership: Membership }) {
               : 'Membership inactive'}
         </Text>
       </View>
-      {(active || membership.status === 'pending') && !membership.cancelAtPeriodEnd ? (
-        <Pressable disabled={cancel.isPending} onPress={confirmCancel} style={styles.cancel}>
-          <Text style={styles.cancelText}>
-            {cancel.isPending ? 'Cancelling…' : 'Cancel membership'}
-          </Text>
-        </Pressable>
-      ) : null}
+      <Link
+        href={{ pathname: '/(subscriber)/subscriptions/[id]', params: { id: membership.id } }}
+        asChild
+      >
+        <Button label="Manage membership" variant="secondary" />
+      </Link>
     </View>
   );
 }

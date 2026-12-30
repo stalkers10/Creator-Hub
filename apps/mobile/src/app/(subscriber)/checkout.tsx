@@ -37,6 +37,35 @@ export default function CheckoutScreen() {
   const [paymentId, setPaymentId] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [verifiedStatus, setVerifiedStatus] = useState<string>('');
+  if (confirmed && checkout.data)
+    return (
+      <Screen>
+        <Heading>You’re in</Heading>
+        <Card>
+          <Text style={styles.name}>{checkout.data.subscription.plan?.name ?? 'Membership'}</Text>
+          <Body>Your payment was confirmed.</Body>
+        </Card>
+        <Button
+          label="Explore creator posts"
+          onPress={() =>
+            router.replace({
+              pathname: '/(subscriber)/creator/[id]',
+              params: { id: params.creatorId },
+            })
+          }
+        />
+        <Button
+          variant="secondary"
+          label="Manage membership"
+          onPress={() =>
+            router.replace({
+              pathname: '/(subscriber)/subscriptions/[id]',
+              params: { id: checkout.data.subscription.id },
+            })
+          }
+        />
+      </Screen>
+    );
   if (creatorQuery.isLoading)
     return (
       <Screen>
@@ -120,7 +149,7 @@ export default function CheckoutScreen() {
     <Screen>
       <Button label="Back" variant="text" onPress={() => router.back()} style={styles.back} />
       <View style={styles.header}>
-        <Heading>Review membership</Heading>
+        <Heading>Join {plan.name}</Heading>
         <Body>Check the details before continuing.</Body>
       </View>
       <DemoBadge />
@@ -143,8 +172,8 @@ export default function CheckoutScreen() {
           {formatDuration(plan.durationDays)} · {plan.durationDays} days
         </Text>
       </Card>
-      <Heading style={styles.subheading}>Payment method</Heading>
-      <View style={styles.methods}>
+      <Heading style={styles.subheading}>Mobile money</Heading>
+      <View style={styles.methods} pointerEvents={pending ? 'none' : 'auto'}>
         {PAYMENT_OPERATORS.map((item) => (
           <Pressable
             key={item}
@@ -164,6 +193,7 @@ export default function CheckoutScreen() {
         placeholder="6XX XXX XXX"
         keyboardType="phone-pad"
         textContentType="telephoneNumber"
+        editable={!pending}
         value={phone}
         onChangeText={setPhone}
       />
@@ -190,9 +220,7 @@ export default function CheckoutScreen() {
           </Text>
         </View>
       )}
-      {confirmed ? (
-        <Button label="Return to feed" onPress={() => router.replace('/(tabs)')} />
-      ) : pending ? (
+      {pending ? (
         <>
           {paymentId ? (
             <Button
@@ -222,7 +250,7 @@ export default function CheckoutScreen() {
 const styles = StyleSheet.create({
   back: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   header: { gap: 8 },
-  summary: { gap: 13 },
+  summary: { gap: 13, backgroundColor: colors.secondary },
   creator: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { color: colors.text, fontWeight: '700', fontSize: 15 },
   muted: { color: colors.textMuted, fontSize: 13, marginTop: 3 },

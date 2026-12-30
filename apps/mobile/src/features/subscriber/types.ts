@@ -100,6 +100,7 @@ export interface MembershipsResponse {
 }
 
 export interface SubscriberNotification {
+  actorId?: string | null;
   id: string;
   type: NotificationType;
   message: string;

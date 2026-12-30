@@ -29,11 +29,20 @@ notificationsRoutes.get('/', async (req, res) => {
       createdAt: row.createdAt.toISOString(),
       isRead: row.isRead,
       creator: null,
-      postId: null,
+      postId: row.postId,
+      actorId: row.actorId,
     })),
   });
 });
 
+notificationsRoutes.patch('/read-all', async (req, res) => {
+  if (!req.user) throw unauthorized();
+  await db
+    .update(notifications)
+    .set({ isRead: true })
+    .where(and(eq(notifications.userId, req.user.id), eq(notifications.isRead, false)));
+  res.status(204).end();
+});
 notificationsRoutes.patch('/:id/read', async (req, res) => {
   if (!req.user) throw unauthorized();
   const { id } = idParamsSchema.parse(req.params);

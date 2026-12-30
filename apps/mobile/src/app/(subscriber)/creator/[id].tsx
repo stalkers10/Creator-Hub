@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Segments } from '@/components/ui/segments';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -10,7 +11,7 @@ import { DemoBadge, EmptyState, ErrorState, LoadingState } from '@/components/su
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
-import { useCreatorProfile } from '@/features/creators/creators.service';
+import { useCreatorProfile, useOlderCreatorPosts } from '@/features/creators/creators.service';
 import { formatDuration, formatPlanPrice } from '@/features/subscriber/format';
 import { toggleFollow } from '@/features/social/social.service';
 import { useAuthenticatedUser } from '@/features/auth/auth.service';
@@ -18,8 +19,10 @@ import { colors } from '@/theme/colors';
 
 export default function CreatorProfileScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const [filter, setFilter] = useState<'All' | 'Public' | 'Premium'>('All');
   const router = useRouter();
   const query = useCreatorProfile(id);
+  const older = useOlderCreatorPosts(id, query.data?.postsNextCursor);
   const auth = useAuthenticatedUser();
   const [followingOverride, setFollowing] = useState<boolean | undefined>();
   const [followerCountOverride, setFollowerCount] = useState<number | undefined>();
@@ -58,6 +61,14 @@ export default function CreatorProfileScreen() {
     );
   const { creator, plans, posts } = query.data;
 
+  const loadedPosts = [
+    ...new Map(
+      [...posts, ...(older.data?.pages.flatMap((page) => page.posts) ?? [])].map((p) => [p.id, p]),
+    ).values(),
+  ];
+  const visiblePosts = loadedPosts.filter(
+    (p) => filter === 'All' || p.isPremium === (filter === 'Premium'),
+  );
   return (
     <Screen>
       <Pressable
@@ -71,25 +82,28 @@ export default function CreatorProfileScreen() {
       <DemoBadge />
       {creator.coverImage ? (
         <Image source={{ uri: creator.coverImage }} contentFit="cover" style={styles.cover} />
-      ) : (
-        <View style={styles.coverFallback} />
-      )}
+      ) : null}
       <View style={styles.identity}>
         <Avatar name={creator.displayName} uri={creator.profilePicture} size={76} />
         <View style={styles.identityText}>
           <Text style={styles.name}>{creator.displayName}</Text>
           <Text style={styles.category}>
             {creator.username ? `@${creator.username} · ` : ''}
-            {creator.category ?? 'Creator'} · {followerCountOverride ?? creator.followerCount ?? 0}{' '}
-            followers
+            {creator.category ?? 'Creator'}
           </Text>
         </View>
       </View>
       {creator.bio ? <Text style={styles.bio}>{creator.bio}</Text> : null}
-      {creator.publishedPostCount !== undefined ? (
-        <Text style={styles.category}>{creator.publishedPostCount} published posts</Text>
-      ) : null}
-      {creator.username ? <Text style={styles.category}>@{creator.username}</Text> : null}
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Card style={{ flex: 1 }}>
+          <Text style={styles.category}>Followers</Text>
+          <Text style={styles.name}>{followerCountOverride ?? creator.followerCount ?? 0}</Text>
+        </Card>
+        <Card style={{ flex: 1 }}>
+          <Text style={styles.category}>Published posts</Text>
+          <Text style={styles.name}>{creator.publishedPostCount ?? posts.length}</Text>
+        </Card>
+      </View>
       {creator.socialLinks &&
         Object.entries(creator.socialLinks).map(([network, url]) => (
           <Text
@@ -141,7 +155,7 @@ export default function CreatorProfileScreen() {
             </View>
             {auth.data?.role === 'subscriber' ? (
               <Button
-                label="Subscribe"
+                label={`Join ${plan.name} · ${formatPlanPrice(plan.price ?? plan.priceXaf, plan.currency)}`}
                 onPress={() =>
                   router.push(
                     `/(subscriber)/checkout?creatorId=${encodeURIComponent(creator.id)}&planId=${encodeURIComponent(plan.id)}`,
@@ -158,13 +172,31 @@ export default function CreatorProfileScreen() {
         />
       )}
       <Text style={styles.section}>Latest work</Text>
+      <Segments
+        options={['All', 'Public', 'Premium'] as const}
+        value={filter}
+        onChange={setFilter}
+      />
       <View style={styles.posts}>
-        {posts.length ? (
-          posts.map((post) => <ContentCard key={post.id} post={post} />)
+        {visiblePosts.length ? (
+          visiblePosts.map((post) => <ContentCard key={post.id} post={post} />)
         ) : (
           <EmptyState title="No posts yet" message="New work will show up here." />
         )}
       </View>
+      {older.isError && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {older.error.message}
+        </Text>
+      )}
+      {(older.data ? older.hasNextPage : query.data.postsNextCursor) && (
+        <Button
+          label="Load older posts"
+          variant="secondary"
+          loading={older.isFetching}
+          onPress={() => void older.fetchNextPage()}
+        />
+      )}
     </Screen>
   );
 }

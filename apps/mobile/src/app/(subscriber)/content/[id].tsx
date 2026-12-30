@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
-import { Avatar } from '@/components/subscriber/avatar';
+import { useAuthenticatedUser } from '@/features/auth/auth.service';
 import { PostVideo } from '@/components/subscriber/post-video';
 import { ContentCard } from '@/components/subscriber/content-card';
 import { DemoBadge, EmptyState, ErrorState, LoadingState } from '@/components/subscriber/states';
@@ -20,6 +20,7 @@ import { colors } from '@/theme/colors';
 
 export default function ContentDetailScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const user = useAuthenticatedUser();
   const router = useRouter();
   const query = usePostDetail(id);
   const [comment, setComment] = useState('');
@@ -100,71 +101,73 @@ export default function ContentDetailScreen() {
           </Link>
         </View>
       ) : null}
-      <View style={styles.creator}>
-        <Avatar name={post.creator.displayName} uri={post.creator.profilePicture} size={44} />
-        <View style={styles.creatorCopy}>
-          <Text style={styles.creatorName}>{post.creator.displayName}</Text>
-          <Text style={styles.date}>{relativeTime(post.createdAt)}</Text>
-        </View>
-        <Link
-          href={{ pathname: '/(subscriber)/creator/[id]', params: { id: post.creator.id } }}
-          asChild
-        >
-          <Button label="Profile" variant="secondary" />
-        </Link>
-      </View>
-      <Heading style={styles.commentsTitle}>Comments</Heading>
-      <View style={styles.commentForm}>
-        <TextField
-          label="Add a comment"
-          placeholder="Share a kind thought…"
-          value={comment}
-          onChangeText={setComment}
-          multiline
-          style={styles.commentInput}
-        />
-        <Button label="Post" loading={sending} onPress={sendComment} />
-      </View>
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
-      {visibleComments.length ? (
-        visibleComments.map((item) => (
-          <View key={item.id} style={styles.comment}>
-            <View style={styles.commentHead}>
-              <Text style={styles.userName}>{item.userName}</Text>
-              <View style={styles.commentMeta}>
-                <Text style={styles.date}>{relativeTime(item.createdAt)}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    void reportTarget({
-                      targetType: 'comment',
-                      targetId: item.id,
-                      reason: 'Inappropriate comment',
-                    })
-                      .then(() =>
-                        Alert.alert('Reported', 'This comment has been reported for moderation.'),
-                      )
-                      .catch((cause) =>
-                        Alert.alert(
-                          'Report failed',
-                          cause instanceof Error ? cause.message : 'Could not report comment.',
-                        ),
-                      );
-                  }}
-                >
-                  <Text style={styles.reportLink}>Report</Text>
-                </Pressable>
-              </View>
+      {!locked && (
+        <>
+          <Heading style={styles.commentsTitle}>Conversation · {post.commentCount}</Heading>
+          {user.data ? (
+            <View style={styles.commentForm}>
+              <TextField
+                label="Add a comment"
+                placeholder="Share a kind thought…"
+                value={comment}
+                onChangeText={setComment}
+                multiline
+                style={styles.commentInput}
+              />
+              <Button label="Post" loading={sending} onPress={sendComment} />
             </View>
-            <Text style={styles.message}>{item.message}</Text>
-          </View>
-        ))
-      ) : (
-        <EmptyState title="Start the conversation" message="Be the first to leave a comment." />
+          ) : (
+            <Button
+              label="Sign in to comment"
+              variant="secondary"
+              onPress={() => router.push('/(auth)/login')}
+            />
+          )}
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          ) : null}
+          {visibleComments.length ? (
+            visibleComments.map((item) => (
+              <View key={item.id} style={styles.comment}>
+                <View style={styles.commentHead}>
+                  <Text style={styles.userName}>{item.userName}</Text>
+                  <View style={styles.commentMeta}>
+                    <Text style={styles.date}>{relativeTime(item.createdAt)}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        void reportTarget({
+                          targetType: 'comment',
+                          targetId: item.id,
+                          reason: 'Inappropriate comment',
+                        })
+                          .then(() =>
+                            Alert.alert(
+                              'Reported',
+                              'This comment has been reported for moderation.',
+                            ),
+                          )
+                          .catch((cause) =>
+                            Alert.alert(
+                              'Report failed',
+                              cause instanceof Error ? cause.message : 'Could not report comment.',
+                            ),
+                          );
+                      }}
+                    >
+                      <Text style={styles.reportLink}>Report</Text>
+                    </Pressable>
+                  </View>
+                </View>
+                <Text style={styles.message}>{item.message}</Text>
+              </View>
+            ))
+          ) : (
+            <EmptyState title="Start the conversation" message="Be the first to leave a comment." />
+          )}
+        </>
       )}
     </Screen>
   );

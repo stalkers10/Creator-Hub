@@ -85,6 +85,20 @@
       "when": 1798420592316,
       "tag": "0011_verify_email",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798603649763,
+      "tag": "0012_admin_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798604159713,
+      "tag": "0013_notification_targets",
+      "breakpoints": true
     }
   ]
 }

@@ -38,10 +38,7 @@ export default function RestrictedMobileAccountScreen() {
   return (
     <Screen>
       <Heading>Administrator account</Heading>
-      <Body>
-        Account details are available here. Administrative tools remain in the authorized web
-        dashboard.
-      </Body>
+      <Body>Review reports, manage accounts and check platform activity.</Body>
       <Card style={styles.card}>
         <Avatar name={profile.data.name} uri={profile.data.profilePicture} size={76} />
         <View style={styles.details}>

@@ -1,5 +1,6 @@
+import { confirmAction } from '@/lib/confirm-action';
 import { Link, useRouter } from 'expo-router';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { ErrorState, EmptyState, LoadingState } from '@/components/subscriber/states';
 import { Button } from '@/components/ui/button';
@@ -23,10 +24,12 @@ export default function ManagePostsScreen() {
   const remove = useDeletePostMutation();
   const items = posts.data?.pages.flatMap((page) => page.posts) ?? [];
   function confirmDelete(id: string) {
-    Alert.alert('Delete post?', 'This will permanently remove the post and its media reference.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(id) },
-    ]);
+    confirmAction(
+      'Delete post?',
+      'This permanently removes the selected post.',
+      'Delete post',
+      () => remove.mutate(id),
+    );
   }
   if (posts.isLoading)
     return (
@@ -46,7 +49,7 @@ export default function ManagePostsScreen() {
     <Screen>
       {back}
       <View style={styles.heading}>
-        <Heading>My posts</Heading>
+        <Heading>Your content</Heading>
         <Body>Manage the content published to your creator page.</Body>
       </View>
       <Button label="Create a post" onPress={() => router.push('/(tabs)/create')} />
