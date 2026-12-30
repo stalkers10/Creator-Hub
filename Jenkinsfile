@@ -38,7 +38,7 @@ pipeline {
                 sh 'npm run test --workspaces --if-present'
                 dir('apps/mobile') {
                     sh 'npx expo lint'
-                    sh 'tsc --noEmit'
+                    sh 'npm run typecheck'
                 }
             }
         }
@@ -132,6 +132,7 @@ EOF
 
                     // Apply PostgreSQL StatefulSet
                     sh 'kubectl apply -f k8s/postgres-statefulset.yaml'
+                    sh 'kubectl rollout status statefulset/postgres -n content-platform --timeout=180s'
 
                     // Delete existing Migration Job (idempotent)
                     sh "kubectl delete job db-migrate-${env.SHORT_SHA} -n content-platform --ignore-not-found"

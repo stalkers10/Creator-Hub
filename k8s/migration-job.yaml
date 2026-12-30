@@ -11,7 +11,7 @@ spec:
       containers:
         - name: migrate
           image: host.minikube.internal:5000/content-platform-api:PLACEHOLDER_SHA
-          command: ["npm", "run", "db:migrate", "-w", "@content-platform/api"]
+          command: ["node", "apps/api/dist/db/migrate.js"]
           envFrom:
             - secretRef:
                 name: api-secret

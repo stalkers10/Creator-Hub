@@ -12,11 +12,16 @@ COPY apps/mobile/package.json ./apps/mobile/
 # Install all dependencies, including devDependencies needed for the build.
 # --ignore-scripts skips the root postinstall (which builds @content-platform/shared)
 # because the full source tree is not yet available at this layer. The build
-# steps below invoke the workspace builds explicitly after COPY . .
+# steps below build the workspaces after copying their sources.
 RUN npm ci --ignore-scripts
 
 # Copy the full source tree.
-COPY . .
+COPY packages/shared/src/ ./packages/shared/src/
+COPY packages/shared/tsconfig*.json ./packages/shared/
+COPY apps/api/src/ ./apps/api/src/
+COPY apps/api/tsconfig*.json ./apps/api/
+COPY apps/api/drizzle/ ./apps/api/drizzle/
+COPY tsconfig.base.json ./
 
 # Build shared package first (apps/api depends on it), then build the API.
 RUN npm run build -w @content-platform/shared
