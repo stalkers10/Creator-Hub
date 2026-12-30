@@ -34,7 +34,7 @@ export default function ForgotPasswordScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Heading>Forgot your password?</Heading>
+        <Heading>Let’s get you back in.</Heading>
         <Body>Enter your email and we’ll help you get back into your account.</Body>
       </View>
       {complete ? (
@@ -55,7 +55,7 @@ export default function ForgotPasswordScreen() {
             onChangeText={setEmail}
           />
           {error ? <ErrorMessage message={error} /> : null}
-          <Button label="Send reset instructions" loading={loading} onPress={submit} />
+          <Button label="Send reset link" loading={loading} onPress={submit} />
         </View>
       )}
       <Link href="/(auth)/login" style={styles.link}>

@@ -34,7 +34,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         variantStyles[variant],
-        (disabled || loading) && styles.disabled,
+        disabled && !loading && styles.disabled,
         pressed && !disabled && !loading && styles.pressed,
         style,
       ]}
@@ -48,6 +48,7 @@ export function Button({
             styles.text,
             variant === 'secondary' && styles.secondaryText,
             variant === 'text' && styles.textLink,
+            disabled && styles.disabledText,
           ]}
         >
           {label}
@@ -66,7 +67,7 @@ const variantStyles = {
 const styles = StyleSheet.create({
   base: {
     minHeight: 52,
-    borderRadius: 16,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
@@ -76,6 +77,7 @@ const styles = StyleSheet.create({
   text: { color: colors.surface, fontSize: 16, fontWeight: '700' },
   secondaryText: { color: colors.primary },
   textLink: { color: colors.primary, fontWeight: '600' },
-  disabled: { opacity: 0.55 },
+  disabled: { backgroundColor: '#F4F3F7' },
+  disabledText: { color: colors.textMuted },
   pressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
 });

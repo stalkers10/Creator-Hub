@@ -14,15 +14,18 @@ export function TextField({
   error,
   passwordToggle = false,
   secureTextEntry,
+  onFocus,
+  onBlur,
   style,
   ...props
 }: Props) {
   const [visible, setVisible] = useState(false);
+  const [focused, setFocused] = useState(false);
   const secure = passwordToggle ? !visible : secureTextEntry;
   return (
     <View style={styles.group}>
       <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputShell, error && styles.inputError]}>
+      <View style={[styles.inputShell, focused && styles.inputFocused, error && styles.inputError]}>
         <TextInput
           accessibilityLabel={label}
           autoCapitalize="none"
@@ -30,6 +33,14 @@ export function TextField({
           secureTextEntry={secure}
           style={[styles.input, style]}
           {...props}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
         />
         {passwordToggle && (
           <Pressable
@@ -61,10 +72,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: 12,
     backgroundColor: colors.surface,
     paddingHorizontal: 15,
   },
+  inputFocused: { borderColor: colors.primary, borderWidth: 2, paddingHorizontal: 14 },
   inputError: { borderColor: colors.danger },
   input: { flex: 1, minHeight: 52, color: colors.text, fontSize: 16 },
   toggle: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },

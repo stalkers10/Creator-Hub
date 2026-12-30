@@ -40,8 +40,8 @@ export default function LoginScreen() {
     <Screen>
       <Button label="Back" variant="text" onPress={() => router.replace('/(auth)')} />
       <View style={styles.header}>
-        <Heading>Welcome back</Heading>
-        <Body>Sign in to continue to your CreatorHub.</Body>
+        <Heading>Your people. Your inspiration.</Heading>
+        <Body>Log in to pick up where you left off.</Body>
       </View>
       <View style={styles.form}>
         <TextField
@@ -69,7 +69,7 @@ export default function LoginScreen() {
           Forgot password?
         </Link>
         {error ? <ErrorMessage message={error} /> : null}
-        <Button label="Sign in" loading={loading} onPress={submit} />
+        <Button label="Log in" style={styles.authAction} loading={loading} onPress={submit} />
       </View>
       <View style={styles.footer}>
         <Body>New to CreatorHub?</Body>
@@ -82,6 +82,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  authAction: { backgroundColor: '#B83260' },
   header: { gap: 10, marginTop: 35 },
   form: { gap: 18, marginTop: 10 },
   forgot: { alignSelf: 'flex-end', color: '#7047EB', fontSize: 14, fontWeight: '600', padding: 6 },

@@ -16,8 +16,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: 16,
+    padding: 16,
+    boxShadow: '0px 4px 16px rgba(32, 32, 44, 0.03)',
     gap: 12,
   },
 });
