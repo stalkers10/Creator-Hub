@@ -1,0 +1,17 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migrate-PLACEHOLDER_SHA
+  namespace: content-platform
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: host.minikube.internal:5000/content-platform-api:PLACEHOLDER_SHA
+          command: ["npm", "run", "db:migrate", "-w", "@content-platform/api"]
+          envFrom:
+            - secretRef:
+                name: api-secret
