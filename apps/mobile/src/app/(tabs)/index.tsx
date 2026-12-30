@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { useAuthenticationState } from '@/features/auth/auth.service';
 import { useFeed } from '@/features/feed/feed.service';
-import { useProfile } from '@/features/profile/profile.service';
+import { useMemberships } from '@/features/subscription/subscription.service';
 import type { HomeFilter } from '@/features/subscriber/types';
 import {
   formatRemainingTime,
@@ -34,13 +34,23 @@ export default function HomeScreen() {
   }, []);
   const auth = useAuthenticationState();
   const [filter, setFilter] = useState<HomeFilter>('for-you');
-  const user = useProfile(auth.status === 'authenticated');
+  const memberships = useMemberships(auth.user?.role === 'subscriber');
   const feed = useFeed(filter);
   const quotaQuery = useTodayQuota();
   const updateQuota = useQuotaUpdater();
 
   const stories = feed.data?.pages.flatMap((page) => page.stories) ?? [];
   const posts = feed.data?.pages.flatMap((page) => page.posts) ?? [];
+  const circle = [...new Map(posts.map(({ creator }) => [creator.id, creator])).values()].slice(
+    0,
+    8,
+  );
+  const memberCreators = new Set(
+    memberships.data?.subscriptions.filter((m) => m.status === 'active').map((m) => m.creator.id),
+  );
+  const memberPosts = posts
+    .filter((p) => memberCreators.has(p.creator.id) && p.viewerHasAccess)
+    .slice(0, 2);
   const latestFeedQuota = feed.data?.pages.at(-1)?.quota;
   const quota = quotaQuery.data ?? latestFeedQuota;
 
@@ -116,7 +126,43 @@ export default function HomeScreen() {
         contentContainerStyle={{ gap: 22 }}
         data={quotaBlocked || feed.isError || syncError ? [] : posts}
         keyExtractor={(p) => p.id}
-        renderItem={({ item }) => <ContentCard post={item} />}
+        renderItem={({ item, index }) => (
+          <View style={{ gap: 16 }}>
+            <ContentCard post={item} />
+            {index === 0 && memberPosts.length > 0 && (
+              <View style={styles.members}>
+                <View style={styles.sectionHead}>
+                  <Text style={styles.sectionTitle}>From your memberships</Text>
+                  <Pressable
+                    accessibilityRole="link"
+                    style={styles.search}
+                    onPress={() => router.navigate('/(tabs)/subscriptions')}
+                  >
+                    <Text style={styles.link}>View all</Text>
+                  </Pressable>
+                </View>
+                {memberPosts.map((p) => (
+                  <Pressable
+                    key={p.id}
+                    accessibilityRole="link"
+                    style={styles.memberRow}
+                    onPress={() =>
+                      router.push({ pathname: '/(subscriber)/content/[id]', params: { id: p.id } })
+                    }
+                  >
+                    <Avatar name={p.creator.displayName} uri={p.creator.profilePicture} size={44} />
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} style={styles.sectionTitle}>
+                        {p.caption || p.type}
+                      </Text>
+                      <Text>{p.creator.displayName}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
+        )}
         onRefresh={() => {
           void refreshFeed();
           void refreshQuota();
@@ -125,17 +171,15 @@ export default function HomeScreen() {
         ListHeaderComponent={
           <View style={{ gap: 22 }}>
             <View style={styles.top}>
-              <View style={styles.greeting}>
-                <Text style={styles.eyebrow}>CREATORHUB</Text>
-                <Text style={styles.title}>
-                  Good to see you{user.data?.name ? `, ${user.data.name.split(' ')[0]}` : ''}
-                </Text>
-              </View>
-              <Avatar
-                name={user.data?.name ?? 'Visitor'}
-                uri={user.data?.profilePicture}
-                size={44}
-              />
+              <Text style={styles.title}>CreatorHub</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Search creators"
+                style={styles.search}
+                onPress={() => router.navigate('/(tabs)/explore')}
+              >
+                <Text style={styles.sectionTitle}>Search</Text>
+              </Pressable>
             </View>
             <DemoBadge />
 
@@ -162,18 +206,24 @@ export default function HomeScreen() {
             ) : null}
 
             <View style={styles.filterRow}>
-              <Button
-                label="For You"
-                variant={filter === 'for-you' ? 'primary' : 'secondary'}
-                onPress={() => setFilter('for-you')}
-                style={styles.filterButton}
-              />
-              <Button
-                label="Following"
-                variant={filter === 'following' ? 'primary' : 'secondary'}
-                onPress={() => setFilter('following')}
-                style={styles.filterButton}
-              />
+              {(['for-you', 'following'] as const).map((value) => (
+                <Pressable
+                  key={value}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: filter === value }}
+                  style={[styles.segment, filter === value && styles.selected]}
+                  onPress={() => setFilter(value)}
+                >
+                  <Text
+                    style={{
+                      color: filter === value ? colors.primary : colors.textMuted,
+                      fontWeight: '600',
+                    }}
+                  >
+                    {value === 'for-you' ? 'For you' : 'Following'}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
 
             {syncError ? (
@@ -202,6 +252,44 @@ export default function HomeScreen() {
               <ErrorState message={feed.error.message} onRetry={() => void feed.refetch()} />
             ) : feed.data ? (
               <>
+                {circle.length > 0 && (
+                  <>
+                    <View style={styles.sectionHead}>
+                      <Text style={styles.sectionTitle}>Your creative circle</Text>
+                      <Pressable
+                        accessibilityRole="link"
+                        style={styles.search}
+                        onPress={() => router.navigate('/(tabs)/explore')}
+                      >
+                        <Text style={styles.link}>See all</Text>
+                      </Pressable>
+                    </View>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.stories}
+                    >
+                      {circle.map((c) => (
+                        <Pressable
+                          key={c.id}
+                          style={styles.person}
+                          accessibilityRole="link"
+                          onPress={() =>
+                            router.push({
+                              pathname: '/(subscriber)/creator/[id]',
+                              params: { id: c.id },
+                            })
+                          }
+                        >
+                          <Avatar name={c.displayName} uri={c.profilePicture} size={64} />
+                          <Text numberOfLines={1} style={styles.personName}>
+                            {c.displayName}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                  </>
+                )}
                 {stories.length ? (
                   <>
                     <View style={styles.sectionHead}>
@@ -225,7 +313,12 @@ export default function HomeScreen() {
                   </Text>
                 </View>
                 {!posts.length ? (
-                  <EmptyState title="No posts yet" message="Discover creators to see more posts." />
+                  <EmptyState
+                    title={filter === 'following' ? 'No followed posts yet' : 'No posts yet'}
+                    message="Discover creators to see more posts."
+                    actionLabel="Discover creators"
+                    onAction={() => router.navigate('/(tabs)/explore')}
+                  />
                 ) : null}
               </>
             ) : null}
@@ -264,7 +357,28 @@ const styles = StyleSheet.create({
   quotaText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
   quotaTextWarning: { color: colors.warning },
   quotaAction: { color: colors.primary, fontSize: 12, fontWeight: '800' },
-  filterRow: { flexDirection: 'row', gap: 10 },
+  filterRow: { flexDirection: 'row', backgroundColor: '#F3F2F6', padding: 4, borderRadius: 12 },
+  segment: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 9,
+  },
+  selected: { backgroundColor: colors.surface },
+  search: { minHeight: 44, justifyContent: 'center' },
+  link: { color: colors.primary, fontWeight: '600' },
+  person: { width: 92, alignItems: 'center', gap: 8 },
+  personName: { fontSize: 12, color: colors.text },
+  members: {
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 12,
+  },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   filterButton: { flex: 1 },
   sectionHead: {
     flexDirection: 'row',

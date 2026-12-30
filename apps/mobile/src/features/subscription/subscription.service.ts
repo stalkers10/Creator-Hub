@@ -164,10 +164,11 @@ function invalidateMembershipQueries(queryClient: ReturnType<typeof useQueryClie
     void queryClient.invalidateQueries({ queryKey: ['subscriber', key] });
 }
 
-export function useMemberships() {
+export function useMemberships(enabled = true) {
   return useQuery({
     queryKey: subscriptionKeys.memberships,
     queryFn: getMemberships,
+    enabled,
     retry: false,
   });
 }
